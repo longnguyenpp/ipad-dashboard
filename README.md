@@ -34,8 +34,8 @@ Backslashes in JSON are doubled: `"C:\\Projects"`. Changing `port` needs a resta
 
 ## Theme and language
 
-The button at the right end of the header switches between a dark, a light and a glass theme (or the device's own setting) and
-between Vietnamese and English. Every device remembers its own choice. The rest screen is always dark.
+The button at the right end of the header switches between a dark, a light, a glass and a dark glass theme (or the device's own
+setting) and between Vietnamese and English. Every device remembers its own choice. The rest screen is always dark.
 
 Texts are written in Vietnamese in the code and translated by `public/english.js`. Button names in `config.json` show as typed,
 except the usual ones listed there, such as "Khóa máy". Logos that are plain white or plain black are inverted where they

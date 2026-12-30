@@ -869,7 +869,7 @@ document.addEventListener('visibilitychange', stayAwake);
 // --- Theme and language --------------------------------------------------------------------
 
 const lookChoices = {
-  theme: [['dark', 'Tối'], ['light', 'Sáng'], ['glass', 'Kính'], ['auto', 'Theo thiết bị']],
+  theme: [['dark', 'Tối'], ['light', 'Sáng'], ['glass', 'Kính'], ['darkglass', 'Kính tối'], ['auto', 'Theo thiết bị']],
   language: [['vi', 'Tiếng Việt'], ['en', 'English']],
 };
 

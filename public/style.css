@@ -20,14 +20,20 @@
   --special: #fbb315;
   --edge: #474747;
   --track: #0e3d7e;
-  --key: radial-gradient(85% 40% at 14% 0, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0)), radial-gradient(75% 32% at 88% 100%, rgba(255, 255, 255, .15), rgba(255, 255, 255, 0)), linear-gradient(150deg, #26272a, #161719 45%, #1f2023);
-  --key-shadow: inset 0 0 11px rgba(255, 255, 255, .13), inset 2px 3px 4px -2px rgba(255, 255, 255, .5), inset -2px -3px 4px -2px rgba(255, 255, 255, .32), 0 8px 12px -7px #000;
-  --pressed: radial-gradient(circle at 50% 42%, #55575e, #2a2b2f 78%);
+  --key: #242424;
+  --key-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 2px 0 #000;
+  --pressed: #303030;
   --good-fill: #16351b;
   --bad-fill: #45191a;
   --warn-fill: #4a3506;
   --shade: rgba(0, 0, 0, .7);
   --gap: 12px;
+}
+
+:root[data-theme="darkglass"] {
+  --key: radial-gradient(85% 40% at 14% 0, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0)), radial-gradient(75% 32% at 88% 100%, rgba(255, 255, 255, .15), rgba(255, 255, 255, 0)), linear-gradient(150deg, #26272a, #161719 45%, #1f2023);
+  --key-shadow: inset 0 0 11px rgba(255, 255, 255, .13), inset 2px 3px 4px -2px rgba(255, 255, 255, .5), inset -2px -3px 4px -2px rgba(255, 255, 255, .32), 0 8px 12px -7px #000;
+  --pressed: radial-gradient(circle at 50% 42%, #55575e, #2a2b2f 78%);
 }
 
 :root[data-theme="light"] {
@@ -218,7 +224,7 @@ h2 { font-size: 15px; font-weight: 600; }
 .deck-key svg, .deck-key .glyph { width: 38px; height: 38px; margin: 5px 0 12px; font-size: 34px; line-height: 38px; }
 .deck-key img { display: block; width: 48px; height: 48px; margin-bottom: 7px; pointer-events: none; }
 .deck-key .site { border-radius: 11px; object-fit: contain; }
-[data-theme="light"] .plain-white, [data-theme="dark"] .plain-black, [data-theme="glass"] .plain-black { filter: invert(1); }
+[data-theme="light"] .plain-white, [data-theme="dark"] .plain-black, [data-theme="darkglass"] .plain-black, [data-theme="glass"] .plain-black { filter: invert(1); }
 .deck-key:active, .deck-key.busy { transform: scale(.95); background: var(--pressed); }
 .deck-key.off { background: var(--critical); color: #fff; }
 .deck-key.off svg { color: #fff; }
@@ -486,23 +492,23 @@ h2 { font-size: 15px; font-weight: 600; }
   .board.editing { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "top" "media" "deck" "editor"; }
 }
 
-/* --- Dark ---
-   The keys are glass here too, but a black page has nothing to show through them. So the light is
+/* --- Dark glass ---
+   The dark theme with glass keys. A black page has nothing to show through them, so the light is
    drawn: it bends along the edges and is brightest at two opposite corners, the middle stays clear. */
 
-[data-theme="dark"] .deck-key, [data-theme="dark"] .deck-add { border-radius: 26px; }
-[data-theme="dark"] .deck-key::before {
+[data-theme="darkglass"] .deck-key, [data-theme="darkglass"] .deck-add { border-radius: 26px; }
+[data-theme="darkglass"] .deck-key::before {
   content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; padding: 1.5px; border-radius: inherit; pointer-events: none;
   background: linear-gradient(145deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .22) 24%, rgba(255, 255, 255, .08) 52%, rgba(255, 255, 255, .18) 78%, rgba(255, 255, 255, .7));
   -webkit-mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000); -webkit-mask-composite: xor; mask-composite: exclude;
 }
-[data-theme="dark"] .media, [data-theme="dark"] .tiles, [data-theme="dark"] .topics, [data-theme="dark"] .weather { border-radius: 24px; }
-[data-theme="dark"] .topic, [data-theme="dark"] .pager button, [data-theme="dark"] .ghost, [data-theme="dark"] .mic, [data-theme="dark"] #play {
+[data-theme="darkglass"] .media, [data-theme="darkglass"] .tiles, [data-theme="darkglass"] .topics, [data-theme="darkglass"] .weather { border-radius: 24px; }
+[data-theme="darkglass"] .topic, [data-theme="darkglass"] .pager button, [data-theme="darkglass"] .ghost, [data-theme="darkglass"] .mic, [data-theme="darkglass"] #play {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 1px 1px rgba(255, 255, 255, .3), inset 0 -8px 12px -10px rgba(255, 255, 255, .16);
 }
-[data-theme="dark"] .topic { border-radius: 17px; }
-[data-theme="dark"] .ghost, [data-theme="dark"] .primary, [data-theme="dark"] .pager button { border-radius: 22px; }
-[data-theme="dark"] .teams.unread, [data-theme="dark"] .claude { border-radius: 22px; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .45); }
+[data-theme="darkglass"] .topic { border-radius: 17px; }
+[data-theme="darkglass"] .ghost, [data-theme="darkglass"] .primary, [data-theme="darkglass"] .pager button { border-radius: 22px; }
+[data-theme="darkglass"] .teams.unread, [data-theme="darkglass"] .claude { border-radius: 22px; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .45); }
 
 /* --- Glass ---
    The wallpaper is so smooth that blurring it behind every pane would change nothing, so the

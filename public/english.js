@@ -41,6 +41,7 @@ const englishTexts = {
   'Tối': 'Dark',
   'Sáng': 'Light',
   'Kính': 'Glass',
+  'Kính tối': 'Dark glass',
   'Theo thiết bị': 'Same as device',
   'dưới 1 phút': 'under 1 min',
   '{0} phút': '{0} min',
