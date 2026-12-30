@@ -13,9 +13,9 @@ function saveLook(change) {
 const systemLight = matchMedia('(prefers-color-scheme: light)');
 
 function applyTheme() {
-  const light = look.theme === 'light' || (look.theme === 'auto' && systemLight.matches);
-  document.documentElement.dataset.theme = light ? 'light' : 'dark';
-  document.querySelector('meta[name="theme-color"]').content = light ? '#f0f0f0' : '#0b0b0b';
+  const theme = look.theme === 'auto' ? (systemLight.matches ? 'light' : 'dark') : look.theme;
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').content = { light: '#f0f0f0', glass: '#191c42' }[theme] || '#0b0b0b';
 }
 systemLight.addListener(applyTheme);
 applyTheme();

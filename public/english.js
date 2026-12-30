@@ -40,6 +40,7 @@ const englishTexts = {
   // app.js
   'Tối': 'Dark',
   'Sáng': 'Light',
+  'Kính': 'Glass',
   'Theo thiết bị': 'Same as device',
   'dưới 1 phút': 'under 1 min',
   '{0} phút': '{0} min',

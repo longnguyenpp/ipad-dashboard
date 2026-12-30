@@ -626,12 +626,43 @@ function renderSound(sample) {
   setIcon($('mic'), sample.mic ? 'micoff' : 'mic', t(sample.mic === null ? 'Không có mic' : sample.mic ? 'Mic tắt' : 'Mic bật'));
 }
 
-$('volume').addEventListener('input', () => {
+function changeVolume() {
   volumeHeldUntil = Date.now() + 1500;
   showVolume();
   if (volumeTimer) return;
   volumeTimer = setTimeout(() => { volumeTimer = null; act({ do: 'volume', value: Number($('volume').value) }); }, 90);
-});
+}
+$('volume').addEventListener('input', changeVolume);
+
+// Swiping sideways anywhere on the bar changes the volume too, from where it is now.
+(() => {
+  const bar = $('volume').closest('.media');
+  let swipe = null;
+  let swiped = false;  // Until the next touch, so that a swipe that ends on a button does not press it.
+  bar.addEventListener('pointerdown', event => {
+    swiped = false;
+    if (event.target === $('volume') || $('volume').disabled || event.button > 0 || !event.isPrimary) return;
+    // On the slider the knob stays under the finger; elsewhere half the bar covers the whole range.
+    const travel = event.target.closest('.volume') ? $('volume').clientWidth - 28 : bar.clientWidth / 2;
+    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, volume: Number($('volume').value), travel };
+  });
+  bar.addEventListener('pointermove', event => {
+    if (!swipe || event.pointerId !== swipe.id) return;
+    const x = event.clientX - swipe.x;
+    if (!swiped) {
+      if (Math.abs(x) < 10 || Math.abs(x) < Math.abs(event.clientY - swipe.y)) return;
+      swiped = true;
+      bar.classList.add('swiping');
+      bar.setPointerCapture(swipe.id);
+    }
+    const volume = Math.round(Math.max(0, Math.min(100, swipe.volume + x / swipe.travel * 100)));
+    if (volume === Number($('volume').value)) return;
+    $('volume').value = volume;
+    changeVolume();
+  });
+  ['pointerup', 'pointercancel'].forEach(name => bar.addEventListener(name, () => { swipe = null; bar.classList.remove('swiping'); }));
+  bar.addEventListener('click', event => { if (swiped) { event.stopPropagation(); event.preventDefault(); } }, true);
+})();
 ['mute', 'mic'].forEach(name => $(name).addEventListener('click', () => act({ do: name, value: $(name).getAttribute('aria-pressed') !== 'true' })));
 document.querySelectorAll('[data-media]').forEach(button => {
   setIcon(button, button.dataset.icon, '');
@@ -775,7 +806,7 @@ document.addEventListener('visibilitychange', stayAwake);
 // --- Theme and language --------------------------------------------------------------------
 
 const lookChoices = {
-  theme: [['dark', 'Tối'], ['light', 'Sáng'], ['auto', 'Theo thiết bị']],
+  theme: [['dark', 'Tối'], ['light', 'Sáng'], ['glass', 'Kính'], ['auto', 'Theo thiết bị']],
   language: [['vi', 'Tiếng Việt'], ['en', 'English']],
 };
 

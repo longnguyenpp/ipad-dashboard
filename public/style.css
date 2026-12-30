@@ -58,6 +58,34 @@
   --warn-fill: #ffe6a8;
   --shade: rgba(0, 0, 0, .45);
 }
+:root[data-theme="glass"] {
+  --page: #191c42;
+  --surface: rgba(255, 255, 255, .09);
+  --raised: rgba(255, 255, 255, .13);
+  --line: rgba(255, 255, 255, .2);
+  --text: #ffffff;
+  --muted: #dce0f3;
+  --blue: #519ced;
+  --orange: #f0763c;
+  --aqua: #3fe0c0;
+  --violet: #c3b5ff;
+  --yellow: #ffcf4d;
+  --magenta: #ff8fc0;
+  --green: #5fe07a;
+  --red: #ff8d8d;
+  --warning: #ffcf4d;
+  --special: #ffcf4d;
+  --edge: rgba(255, 255, 255, .34);
+  --track: rgba(255, 255, 255, .2);
+  --key: linear-gradient(155deg, rgba(255, 255, 255, .25), rgba(255, 255, 255, .07) 42%, rgba(255, 255, 255, .13));
+  --key-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15), inset 0 1px 1px rgba(255, 255, 255, .6), inset 0 -10px 18px -12px rgba(255, 255, 255, .4), 0 8px 20px rgba(5, 8, 40, .28);
+  --pressed: rgba(255, 255, 255, .24);
+  --good-fill: #175030;
+  --bad-fill: #6e202a;
+  --warn-fill: rgba(255, 186, 50, .22);
+  --shade: rgba(8, 10, 35, .5);
+}
+
 /* On the Home Screen iPadOS writes its status bar in white over the page. */
 :root[data-theme="light"] body::before {
   content: ""; position: fixed; top: 0; right: 0; left: 0; z-index: 1; height: env(safe-area-inset-top); background: #0b0b0b;
@@ -185,7 +213,7 @@ h2 { font-size: 15px; font-weight: 600; }
 .deck-key svg, .deck-key .glyph { width: 38px; height: 38px; margin: 5px 0 12px; font-size: 34px; line-height: 38px; }
 .deck-key img { display: block; width: 48px; height: 48px; margin-bottom: 7px; pointer-events: none; }
 .deck-key .site { border-radius: 11px; object-fit: contain; }
-[data-theme="light"] .plain-white, [data-theme="dark"] .plain-black { filter: invert(1); }
+[data-theme="light"] .plain-white, [data-theme="dark"] .plain-black, [data-theme="glass"] .plain-black { filter: invert(1); }
 .deck-key:active, .deck-key.busy { transform: scale(.95); background: var(--pressed); }
 .deck-key.off { background: var(--critical); color: #fff; }
 .deck-key.off svg { color: #fff; }
@@ -268,6 +296,10 @@ h2 { font-size: 15px; font-weight: 600; }
 
 .media { grid-area: media; display: flex; align-items: center; padding: 10px 14px; border-radius: 14px; background: var(--surface); }
 .cover { flex: none; height: 48px; max-width: 86px; margin-left: 16px; border-radius: 8px; object-fit: cover; }
+.media, .media button { touch-action: pan-y; }
+/* A finger swipes anywhere, on the slider too; a mouse uses the slider itself. */
+@media (pointer: coarse) { .volume input { pointer-events: none; } }
+.swiping output { font-size: 22px; font-weight: 600; }
 .track { flex: 5 1 0; min-width: 0; margin-left: 16px; }
 .cover:not([hidden]) + .track { margin-left: 12px; }
 .track strong, .track span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
@@ -435,4 +467,37 @@ h2 { font-size: 15px; font-weight: 600; }
 .editor footer .ghost { margin-right: 10px; }
 @media (max-width: 700px), (max-height: 560px) {
   .board.editing { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "top" "media" "deck" "editor"; }
+}
+
+/* --- Glass ---
+   The wallpaper is so smooth that blurring it behind every pane would change nothing, so the
+   panes are only translucent, which costs an iPad that is always on next to nothing. Only what
+   floats over other content really blurs it. */
+
+[data-theme="glass"] body::before {
+  content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: -1;
+  background:
+    radial-gradient(58% 72% at 8% 4%, #1d4f8e, transparent 72%),
+    radial-gradient(46% 62% at 64% -6%, #5b2a76, transparent 74%),
+    radial-gradient(50% 64% at 102% 38%, #702553, transparent 72%),
+    radial-gradient(62% 60% at 78% 106%, #0c6670, transparent 74%),
+    radial-gradient(56% 62% at 14% 104%, #4a2f9a, transparent 74%),
+    linear-gradient(150deg, #17204a, #241a4e 55%, #12304a);
+}
+[data-theme="glass"] .media, [data-theme="glass"] .tiles, [data-theme="glass"] .topics, [data-theme="glass"] .weather, [data-theme="glass"] .editor, [data-theme="glass"] .panel {
+  border-radius: 24px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .11), inset 0 1px 1px rgba(255, 255, 255, .45), 0 10px 28px rgba(5, 8, 40, .25);
+}
+[data-theme="glass"] .deck-key, [data-theme="glass"] .deck-add { border-radius: 26px; }
+[data-theme="glass"] .deck-key.selected { box-shadow: var(--key-shadow), inset 0 0 0 3px var(--blue); }
+[data-theme="glass"] .topic, [data-theme="glass"] .pager button, [data-theme="glass"] .ghost, [data-theme="glass"] .mic, [data-theme="glass"] #play {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), inset 0 1px 1px rgba(255, 255, 255, .34);
+}
+[data-theme="glass"] .topic { border-radius: 17px; }
+[data-theme="glass"] .ghost, [data-theme="glass"] .primary, [data-theme="glass"] .pager button { border-radius: 22px; }
+[data-theme="glass"] .teams.unread { border-radius: 22px; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .5), 0 6px 20px rgba(5, 8, 40, .35); }
+[data-theme="glass"] .panel, [data-theme="glass"] .toast { -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+[data-theme="glass"] .panel { background: rgba(36, 38, 86, .72); }
+@media (max-width: 700px), (max-height: 560px) {
+  [data-theme="glass"] .media { background: rgba(36, 38, 86, .8); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
 }
