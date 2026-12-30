@@ -41,6 +41,11 @@ Texts are written in Vietnamese in the code and translated by `public/english.js
 except the usual ones listed there, such as "Khóa máy". Logos that are plain white or plain black are inverted where they
 would not show.
 
+## Sound bar
+
+The bar above the buttons has previous, next, the volume and what is playing, with its cover. It also offers play, mute and the
+microphone as long as the deck has no button for them.
+
 ## Press counts
 
 The PC page shows how often each button was pressed under "Thống kê". The counts are kept per day in `stats.json`, on this PC

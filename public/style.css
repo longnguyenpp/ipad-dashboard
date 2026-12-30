@@ -267,7 +267,9 @@ h2 { font-size: 15px; font-weight: 600; }
 /* --- Sound --- */
 
 .media { grid-area: media; display: flex; align-items: center; padding: 10px 14px; border-radius: 14px; background: var(--surface); }
-.track { flex: 4 1 0; min-width: 0; margin-left: 16px; }
+.cover { flex: none; height: 48px; max-width: 86px; margin-left: 16px; border-radius: 8px; object-fit: cover; }
+.track { flex: 5 1 0; min-width: 0; margin-left: 16px; }
+.cover:not([hidden]) + .track { margin-left: 12px; }
 .track strong, .track span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .track span { color: var(--muted); font-size: 13px; }
 .transport { display: flex; margin-right: 14px; }
@@ -276,6 +278,8 @@ h2 { font-size: 15px; font-weight: 600; }
 .round svg { width: 24px; height: 24px; }
 #play { background: var(--raised); margin: 0 6px; }
 #play:active { background: var(--pressed); }
+/* Only shows the state while the deck has a button for it. */
+#mute:disabled { width: 36px; background: none; cursor: default; }
 .volume { flex: 5 1 0; display: flex; align-items: center; min-width: 0; }
 .volume input { flex: 1; min-width: 0; height: 44px; margin: 0 10px 0 4px; background: none; -webkit-appearance: none; appearance: none; touch-action: none; }
 .volume input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--blue) var(--level, 0%), var(--track) var(--level, 0%)); }
@@ -354,10 +358,12 @@ h2 { font-size: 15px; font-weight: 600; }
   .deck { overflow: visible; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 104px; }
   .date, .battery { display: none; }
   .link { margin-left: auto; }
-  .teams.unread small { display: none; }
+  .teams.unread small, .teams:not(.unread):not(.warn) { display: none; }
+  .teams.warn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .alerting .link { margin-left: 12px; font-size: 0; }
   .media { position: sticky; bottom: 10px; box-shadow: 0 0 0 1px var(--line); flex-wrap: wrap; }
-  .track { flex-basis: 100%; order: -1; margin-left: 0; }
+  .cover { order: -2; margin-left: 0; }
+  .track { flex-basis: 60%; order: -1; margin-left: 0; }
   .topic { flex: none; min-height: 64px; }
   .transport { margin: 0; }
   .volume { flex-basis: 100%; order: 3; }

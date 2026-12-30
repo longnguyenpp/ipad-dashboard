@@ -481,11 +481,32 @@ $mediaManager = Read-Safely {
     Wait-WinRt ($type::RequestAsync()) $type
 }
 
+function Get-MediaProperties($Session) {
+    Wait-WinRt ($Session.TryGetMediaPropertiesAsync()) `
+        ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime])
+}
+
+# The picture of what is playing, in base64.
+function Get-Cover {
+    $session = $mediaManager.GetCurrentSession()
+    $picture = if ($session) { (Get-MediaProperties $session).Thumbnail }
+    if (-not $picture) { return $null }
+    $source = Wait-WinRt ($picture.OpenReadAsync()) `
+        ([Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime])
+    # PowerShell cannot match a WinRT object to this overload by itself.
+    $parameters = [type[]]@([Windows.Storage.Streams.IInputStream, Windows.Storage.Streams, ContentType = WindowsRuntime])
+    $stream = [IO.WindowsRuntimeStreamExtensions].GetMethod('AsStreamForRead', $parameters).Invoke($null, @($source))
+    try {
+        $memory = New-Object IO.MemoryStream
+        $stream.CopyTo($memory)
+        [Convert]::ToBase64String($memory.ToArray())
+    } finally { $stream.Dispose() }
+}
+
 function Get-Media {
     $session = $mediaManager.GetCurrentSession()
     if (-not $session) { return $null }
-    $properties = Wait-WinRt ($session.TryGetMediaPropertiesAsync()) `
-        ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime])
+    $properties = Get-MediaProperties $session
     @{
         title   = [string]$properties.Title
         artist  = [string]$properties.Artist
@@ -718,6 +739,7 @@ function Invoke-Action($Command) {
         'lock'   { [Deck.Desktop]::Lock() }
         'choices' { Get-Choices }
         'logo'   { Get-Logo $Command.target }
+        'cover'  { Get-Cover }
         default  { throw "Unknown command: $($Command.do)" }
     }
 }

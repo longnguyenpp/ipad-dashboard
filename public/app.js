@@ -315,6 +315,11 @@ function makeKey(button) {
 function renderDeck(view) {
   deckView = view;
   if (editing) return;
+  // The sound bar only offers what the deck does not.
+  const onDeck = action => view.buttons.some(button => button.action === action);
+  $('play').hidden = onDeck('playpause');
+  $('mute').disabled = onDeck('mute');
+  $('mic').hidden = onDeck('mic');
   const deck = $('deck');
   deck.textContent = '';
   if (view.error) deck.appendChild(make('p', 'deck-note', t('Có lỗi trong {0}', t(view.error))));
@@ -587,11 +592,26 @@ function showVolume() {
   $('volume').style.setProperty('--level', $('volume').value + '%');
 }
 
+// Some apps hand Windows the picture of a new track a moment after its title.
+let coverTrack = '';
+let coverTimer = null;
+
+function renderCover(track) {
+  if (track === coverTrack) return;
+  coverTrack = track;
+  $('cover').hidden = true;
+  clearTimeout(coverTimer);
+  if (track) coverTimer = setTimeout(() => { $('cover').src = '/api/cover?track=' + track; }, 1000);
+}
+$('cover').addEventListener('load', () => { $('cover').hidden = !$('cover').src.endsWith('=' + coverTrack); });
+$('cover').addEventListener('error', () => { $('cover').hidden = true; });
+
 function renderSound(sample) {
   renderSoundKeys(sample);
   const media = sample.media;
   $('trackTitle').textContent = media ? media.title || t('Đang phát') : t('Không có gì đang phát');
   $('trackArtist').textContent = media ? media.artist : '';
+  renderCover(media ? media.track : '');
   setIcon($('play'), media && media.playing ? 'pause' : 'play', '');
 
   if (Date.now() > volumeHeldUntil && isNumber(sample.volume)) {

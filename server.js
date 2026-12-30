@@ -381,6 +381,20 @@ async function siteIcon(address) {
   return age < Infinity ? fs.readFileSync(saved) : null;
 }
 
+// --- Cover of the current track ------------------------------------------------------
+
+let cover = { track: '', image: null };  // image is a promise.
+
+function coverOf(track) {
+  if (!latest || !latest.media || latest.media.track !== track) return null;
+  if (cover.track !== track) {
+    const image = send({ do: 'cover' }).then(result => result.ok && result.data ? Buffer.from(result.data, 'base64') : null);
+    cover = { track, image };
+    image.then(found => { if (!found && cover.image === image) cover = { track: '', image: null }; });
+  }
+  return cover.image;
+}
+
 // --- Samples ---------------------------------------------------------------------
 
 const historyLength = 150;  // 5 minutes at one sample every 2 seconds
@@ -418,6 +432,8 @@ function readDisks() {
 function onSample(sample) {
   if (!clients.size) return;
   const total = os.totalmem();
+  const { media } = sample;
+  if (media) media.track = crypto.createHash('sha1').update(JSON.stringify([media.title, media.artist])).digest('hex').slice(0, 12);
   delete sample.type;
   if (sample.topics) sample.topics = sample.topics.filter(topic => topic.pid !== usagePid);
   latest = { ...sample, t: Date.now(), teams: readTeams(sample.teamsOn), away: isAway(sample), cpu: readCpu(), mem: { used: total - os.freemem(), total }, disks: readDisks(), usage: readUsage() };
@@ -584,6 +600,13 @@ async function handle(req, res) {
     const target = editor && query.has('target') ? query.get('target') : command && command.target;
     const image = target ? await logoOf(target) : null;
     if (!image) return json(404, { error: 'No logo' });
+    res.writeHead(200, { 'Content-Type': imageType(image) });
+    return res.end(image);
+  }
+  if (req.method === 'GET' && url === '/api/cover') {
+    if (!allowed) return json(401, { error: 'Unpaired' });
+    const image = await coverOf(new URL(req.url, 'http://localhost').searchParams.get('track'));
+    if (!image || !imageType(image)) return json(404, { error: 'No cover' });
     res.writeHead(200, { 'Content-Type': imageType(image) });
     return res.end(image);
   }
