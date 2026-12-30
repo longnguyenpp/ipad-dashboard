@@ -1,0 +1,9 @@
+# Personal to one PC. state.json holds the PIN and the paired devices: never publish it.
+/state.json
+/config.json
+/config.json.tmp
+/config.backup.json
+/stats.json
+/stats.json.tmp
+/dashboard.log
+/site-icons/

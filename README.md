@@ -1,0 +1,87 @@
+# iPad dashboard
+
+Turns an iPad (or any browser on the same Wi-Fi) into a status screen and button deck for this PC.
+Needs Windows 11 and Node.js 24 or newer, no packages to install.
+
+- Start: `start-dashboard.vbs`. It opens the page on this PC with the address and PIN for the iPad. The first start creates `config.json` from `config.example.json`.
+- Autostart: put a shortcut to `start-dashboard.vbs` in the Startup folder (`shell:startup`) with `/quiet` after its path, so that the page does not open each time. Turn it off in Task Manager > Startup apps.
+- Stop: "Kết nối iPad" > "Tắt bàn điều khiển" on this PC.
+- Unpair every device and get a new PIN: stop, delete `state.json`, start.
+
+## Buttons
+
+On this PC, open the page and click "Chỉnh nút": drag to reorder, click a button to change it, then save. The previous file is
+kept as `config.backup.json`. The iPad cannot edit buttons.
+
+Or edit `config.json` by hand; open pages update when it is saved. Each button has a `label` and one of:
+
+| Field | Does |
+|---|---|
+| `"open": "..."` | Opens a program, file, folder, URL or `shell:AppsFolder\<AppID>` (IDs: `Get-StartApps`). Optional `"args": ["..."]`. With `"process": "Code"` it switches to the running app instead; tap again for its next window. With `"tab": "Zalo"` it goes to an open Edge, Chrome or Brave tab whose title contains that text (case matters), and opens a new one only if there is none. |
+| `"keys": "ctrl+shift+m"` | Presses keys in whatever window is active on the PC. |
+| `"action": "lock"` | Locks the PC. |
+| `"action": "mute"` or `"mic"` | Switches the sound or the microphone off and on. The button turns red while it is off. |
+| `"action": "playpause"` | Plays or pauses the current media. The button shows which. |
+
+Optional:
+
+- `"confirm": true` asks for a second tap.
+- `"color"`: blue, aqua, violet, orange, yellow, magenta, green, red.
+- `"icon"`: `"logo"` for the icon of the app or web site (site icons are kept in `site-icons/`),
+  an emoji, or a name from `icons` in `public/app.js`.
+
+Backslashes in JSON are doubled: `"C:\\Projects"`. Changing `port` needs a restart, and the same change in `start-dashboard.vbs`.
+
+## Theme and language
+
+The button at the right end of the header switches between a dark and a light theme (or the device's own setting) and between
+Vietnamese and English. Every device remembers its own choice. The rest screen is always dark.
+
+Texts are written in Vietnamese in the code and translated by `public/english.js`. Button names in `config.json` show as typed,
+except the usual ones listed there, such as "Khóa máy". Logos that are plain white or plain black are inverted where they
+would not show.
+
+## Press counts
+
+The PC page shows how often each button was pressed under "Thống kê". The counts are kept per day in `stats.json`, on this PC
+only; delete the file while the dashboard is stopped to start over.
+
+## Rest screen
+
+When the PC is locked, or idle for `restAfterMinutes` (default 5, 0 turns it off) with nothing playing and no app using the
+microphone, the iPad shows a dim clock with weather, unread Teams messages and Claude status. It also appears after a minute
+without a connection. Touching the iPad brings the buttons back for two minutes; using the PC brings them back at once.
+
+After five minutes of that with the PC locked, off or out of reach, the screen goes black and the page stops keeping the iPad
+awake. The iPad then locks itself after the time set under Settings > Display & Brightness > Auto-Lock.
+
+## Weather
+
+`weather` in `config.json` sets the place (`name`, `latitude`, `longitude`); remove it to hide the panel. Data comes from
+[Open-Meteo](https://open-meteo.com) (CC BY 4.0), refreshed every 15 minutes while a page is open.
+
+## How it works
+
+- `server.js` serves the page, keeps five minutes of history and streams samples to it.
+- `agent.ps1` is a PowerShell child process that reads the sensors and carries out taps. It sleeps while no page is open.
+- Tapping a Claude topic brings its VS Code window to the front, maximized on the main screen. Tapping it while it is in front
+  there puts the window back where it was, or in free room on the second screen if it was on the main screen all along.
+  The window is found by its title, so this needs the topic's own tab name to be in the title.
+- Claude topics come from `~/.claude/sessions`, an internal format that a Claude Code update may change. Ticks made in the older `claude-topics-widget`, if it is installed next to this folder, show up here, read only.
+
+- Unread Teams messages: Teams reports its unread count to Windows as a badge, stored in
+  `%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`. Only that count and the titles of pending Teams toasts
+  (who wrote) are read, never message text. What counts as unread is up to Teams. The header warns when Teams is not running or
+  the count cannot be read. The database format is internal to Windows.
+- Claude plan usage is read from the copy Claude Code caches in `~/.claude.json`, so it is only as fresh as that copy; the
+  panel shows its age. Tapping it runs `claude -p /usage`, which makes Claude Code renew that copy without using up any of the
+  plan. That works with Claude Code 2.1.358 but is not documented, so an update may change it. The dashboard itself never
+  touches the Claude login.
+- Open pages reload by themselves when the server restarts with changed files.
+- The iPad stays awake while the page is open because `public/awake.mp4`, a silent black clip, keeps playing. The Wake Lock API would need HTTPS. Safari needs one touch after each launch to start it.
+
+## Security
+
+Other devices must enter the PIN once; five wrong tries lock pairing for five minutes. A paired device can only
+trigger what is in `config.json`, plus volume, mute, media keys, opening a listed topic and refreshing the Claude usage. Traffic is plain HTTP,
+so use it on a Wi-Fi you trust and stop it on public ones.

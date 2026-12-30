@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bàn điều khiển">
+<meta name="theme-color" content="#0b0b0b">
+<title>Bàn điều khiển</title>
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" type="image/png" href="/icon.png">
+<script src="/english.js"></script>
+<script src="/settings.js"></script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<form id="pair" class="pair" hidden>
+  <h1>Bàn điều khiển</h1>
+  <label for="pin">Nhập mã PIN 6 số đang hiện trên máy tính</label>
+  <input id="pin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required>
+  <button class="primary" type="submit">Kết nối</button>
+  <p id="pairError" class="error" role="alert"></p>
+</form>
+
+<main id="board" class="board" hidden>
+  <header class="top">
+    <time id="clock" class="clock"></time>
+    <div class="date"><span id="date"></span><small id="lunar"></small></div>
+    <button id="teams" class="teams" type="button" hidden><span id="teamsMain"></span><small id="teamsNote"></small></button>
+    <span id="battery" class="battery"></span>
+    <span id="awakeHint" class="awake-hint" hidden>Chạm màn hình để giữ sáng</span>
+    <span id="link" class="link" role="status"></span>
+    <button id="openStats" class="ghost" type="button" hidden>Thống kê</button>
+    <button id="openEditor" class="ghost" type="button" hidden>Chỉnh nút</button>
+    <button id="openConnect" class="ghost" type="button" hidden>Kết nối iPad</button>
+    <button id="openLook" class="ghost" type="button" aria-label="Giao diện và ngôn ngữ"></button>
+  </header>
+
+  <section id="tiles" class="tiles" aria-label="Tình trạng máy"></section>
+  <section id="deck" class="deck" aria-label="Nút bấm"></section>
+
+  <section id="editor" class="editor" aria-label="Chỉnh nút" hidden></section>
+
+  <section id="weather" class="weather" aria-label="Thời tiết" hidden>
+    <div class="now">
+      <span id="weatherIcon"></span>
+      <strong id="temperature"></strong>
+      <div><span id="sky"></span><small id="place"></small><small id="weatherNote"></small></div>
+    </div>
+    <div id="forecast" class="forecast"></div>
+  </section>
+
+  <section class="topics" aria-label="Claude">
+    <h2>Claude <span id="topicSummary"></span></h2>
+    <button id="usage" class="usage" type="button" title="Chạm để cập nhật" hidden></button>
+    <div id="topicList" class="topic-list"></div>
+    <div id="topicPager" class="pager" hidden>
+      <button type="button" data-icon="left" data-step="-1" aria-label="Trang trước"></button>
+      <span id="topicPage"></span>
+      <button type="button" data-icon="right" data-step="1" aria-label="Trang sau"></button>
+    </div>
+  </section>
+
+  <section class="media" aria-label="Âm thanh">
+    <div class="transport">
+      <button type="button" class="round" data-media="previous" data-icon="previous" aria-label="Bài trước"></button>
+      <button type="button" class="round" id="play" data-media="playpause" data-icon="play" aria-label="Phát hoặc dừng"></button>
+      <button type="button" class="round" data-media="next" data-icon="next" aria-label="Bài sau"></button>
+    </div>
+    <div class="volume">
+      <button type="button" class="round" id="mute" aria-pressed="false" aria-label="Tắt tiếng"></button>
+      <input id="volume" type="range" min="0" max="100" step="1" aria-label="Âm lượng">
+      <output id="volumeValue" for="volume"></output>
+    </div>
+    <button type="button" class="mic" id="mic" aria-pressed="false"></button>
+    <div class="track"><strong id="trackTitle"></strong><span id="trackArtist"></span></div>
+  </section>
+</main>
+
+<div id="rest" class="rest" hidden aria-label="Màn hình nghỉ">
+  <div id="restContent">
+    <p id="restTeams" class="rest-teams" hidden></p>
+    <time id="restClock"></time>
+    <p id="restDate"></p>
+    <p id="restWeather" class="rest-weather"></p>
+    <p id="restNote"></p>
+  </div>
+</div>
+
+<div id="connect" class="overlay" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="connectTitle">
+    <h2 id="connectTitle">Kết nối iPad</h2>
+    <ol>
+      <li>Cho iPad vào cùng Wi-Fi với máy này.</li>
+      <li>Mở Safari trên iPad và gõ địa chỉ:<span id="addresses" class="big"></span></li>
+      <li>Nhập mã PIN:<span id="pinShown" class="big"></span></li>
+      <li>Bấm Chia sẻ, chọn Thêm vào MH chính để chạy toàn màn hình.</li>
+      <li>Mỗi lần mở, chạm màn hình một cái để iPad luôn sáng.</li>
+    </ol>
+    <p class="hint">Đổi nút bằng <strong>Chỉnh nút</strong> ở góc trên, hoặc sửa file <code id="configPath"></code>.</p>
+    <div class="row">
+      <button type="button" class="ghost" id="quit">Tắt bàn điều khiển</button>
+      <button type="button" class="primary" id="closeConnect">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<div id="look" class="overlay" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="lookTitle">
+    <h2 id="lookTitle">Giao diện và ngôn ngữ</h2>
+    <h3 id="themeTitle">Giao diện</h3>
+    <div id="theme" class="choices ranges large" role="group" aria-labelledby="themeTitle"></div>
+    <h3 id="languageTitle">Ngôn ngữ</h3>
+    <div id="language" class="choices ranges large" role="group" aria-labelledby="languageTitle"></div>
+    <p class="hint">Chỉ áp dụng cho thiết bị này.</p>
+    <button type="button" class="primary" id="closeLook">Đóng</button>
+  </div>
+</div>
+
+<div id="stats" class="overlay" hidden>
+  <div class="panel stats" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+    <h2 id="statsTitle">Số lần bấm nút</h2>
+    <div id="statsRange" class="choices ranges"></div>
+    <p id="statsNote" class="hint"></p>
+    <div id="statsList"></div>
+    <button type="button" class="primary" id="closeStats">Đóng</button>
+  </div>
+</div>
+
+<video id="awake" class="awake" src="/awake.mp4" title="Bàn điều khiển" preload="auto" playsinline aria-hidden="true" tabindex="-1"></video>
+<div id="toast" class="toast" role="alert" hidden></div>
+<script src="/lunar.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "port": 8790,
+  "restAfterMinutes": 5,
+  "weather": { "name": "Hà Nội", "latitude": 21.0285, "longitude": 105.8542 },
+  "buttons": [
+    { "label": "YouTube", "icon": "logo", "color": "red", "open": "https://www.youtube.com/", "tab": "YouTube" },
+    { "label": "Edge", "icon": "logo", "color": "blue", "open": "shell:AppsFolder\\MSEdge", "process": "msedge" },
+    { "label": "Terminal", "icon": "logo", "color": "blue", "open": "shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", "process": "WindowsTerminal" },
+    { "label": "Thư mục", "icon": "logo", "color": "blue", "open": "explorer.exe" },
+    { "label": "Chụp màn hình", "icon": "crop", "color": "aqua", "keys": "win+shift+s" },
+    { "label": "Task Manager", "icon": "gauge", "color": "violet", "keys": "ctrl+shift+esc" },
+    { "label": "Phát nhạc", "icon": "play", "color": "orange", "action": "playpause" },
+    { "label": "Tắt âm", "icon": "sound", "color": "orange", "action": "mute" },
+    { "label": "Tắt mic", "icon": "mic", "color": "orange", "action": "mic" },
+    { "label": "Khóa máy", "icon": "lock", "color": "violet", "action": "lock", "confirm": true }
+  ]
+}
