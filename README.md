@@ -45,6 +45,7 @@ would not show.
 
 The bar above the buttons has previous, next, the volume and what is playing, with its cover. It also offers play, mute and the
 microphone as long as the deck has no button for them. Swiping sideways anywhere on it changes the volume.
+Tapping the cover or the title opens the browser tab (Edge, Chrome or Brave) or the app it plays in.
 
 ## Claude sessions
 
@@ -102,6 +103,6 @@ awake. The iPad then locks itself after the time set under Settings > Display & 
 ## Security
 
 Other devices must enter the PIN once; five wrong tries lock pairing for five minutes. A paired device can only
-trigger what is in `config.json`, plus volume, mute, media keys, opening a listed topic, refreshing the Claude usage and the
+trigger what is in `config.json`, plus volume, mute, media keys, opening what is playing or a listed topic, refreshing the Claude usage and the
 Teams meeting buttons. Traffic is plain HTTP,
 so use it on a Wi-Fi you trust and stop it on public ones.

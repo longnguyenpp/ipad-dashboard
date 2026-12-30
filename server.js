@@ -362,7 +362,7 @@ const stats = (() => {
 const statKey = button => JSON.stringify([button.action || button.keys || button.open, ...(button.args || [])]);
 
 const otherControls = {
-  'media:previous': 'Thanh nhạc: bài trước', 'media:playpause': 'Thanh nhạc: phát / dừng', 'media:next': 'Thanh nhạc: bài sau',
+  'media:previous': 'Thanh nhạc: bài trước', 'media:playpause': 'Thanh nhạc: phát / dừng', 'media:next': 'Thanh nhạc: bài sau', source: 'Thanh nhạc: mở nơi đang phát',
   mute: 'Thanh nhạc: tắt / bật tiếng', mic: 'Thanh nhạc: tắt / bật mic', topic: 'Phiên Claude', teams: 'Dòng báo Teams', usage: 'Cập nhật mức dùng Claude', meeting: 'Nút họp Teams',
 };
 
@@ -583,7 +583,7 @@ function requested(body) {
     case 'media': return ['previous', 'playpause', 'next'].includes(body.value) ? { do: 'keys', keys: body.value } : null;
     case 'teams': return { do: 'open', target: `shell:AppsFolder\\${teamsApp}`, process: 'ms-teams' };
     case 'topic': case 'seen': return typeof body.id === 'string' ? { do: body.do, id: body.id } : null;
-    case 'usage': return { do: 'usage' };
+    case 'usage': case 'source': return { do: body.do };
     case 'meeting': return Object.hasOwn(meetingActions, body.value) ? { do: 'meeting', value: body.value } : null;
   }
   return null;
@@ -604,6 +604,7 @@ function run(command) {
   if (command.do === 'meeting') return controlMeeting(command.value);
   if (command.do === 'topic' || command.do === 'seen') news.delete(command.id);
   if (command.do === 'seen') return { ok: true };
+  if (command.do === 'source') return send(command).then(result => result.ok && !result.data ? { ok: false, error: 'Không tìm thấy nơi đang phát.' } : result);
   return send(command);
 }
 

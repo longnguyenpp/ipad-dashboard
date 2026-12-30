@@ -706,6 +706,24 @@ function Open-App($Command) {
     Start-Process @options
 }
 
+# Brings what is playing to the front: its browser tab, or the app.
+function Show-MediaSource {
+    $session = $mediaManager.GetCurrentSession()
+    if (-not $session) { return $false }
+    $app = $session.SourceAppUserModelId
+    if ($app -match 'edge|chrome|brave') {
+        $title = ([string](Get-MediaProperties $session).Title -replace '\s+', ' ').Trim()
+        if ($title -and (Read-Safely { Show-Tab $title })) { return $true }
+        # What a browser in English adds to the name of a tab that can be heard.
+        return [bool](Read-Safely { Show-Tab ' - Audio playing' })
+    }
+    if ([Deck.Desktop]::Focus(($app -replace '\.exe$', ''))) { return $true }
+    if ($app -notmatch '!') { return $false }
+    [Deck.Desktop]::AllowForeground()
+    Start-Process "shell:AppsFolder\$app"
+    $true
+}
+
 # What the button editor on this PC offers to choose from.
 function Get-Choices {
     $apps = @(Get-StartApps | Where-Object { $_.AppID -notmatch '^https?:' } | Sort-Object Name | ForEach-Object { @{ name = $_.Name; id = $_.AppID } })
@@ -739,6 +757,7 @@ function Invoke-Action($Command) {
         'keys'   { Send-Keys $Command.keys }
         'open'   { Open-App $Command }
         'topic'  { Open-Topic $Command.id }
+        'source' { Show-MediaSource }
         'lock'   { [Deck.Desktop]::Lock() }
         'choices' { Get-Choices }
         'logo'   { Get-Logo $Command.target }

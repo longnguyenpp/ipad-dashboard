@@ -686,6 +686,7 @@ $('volume').addEventListener('input', changeVolume);
   ['pointerup', 'pointercancel'].forEach(name => bar.addEventListener(name, () => { swipe = null; bar.classList.remove('swiping'); }));
   bar.addEventListener('click', event => { if (swiped) { event.stopPropagation(); event.preventDefault(); } }, true);
 })();
+['cover', 'track'].forEach(name => $(name).addEventListener('click', () => { if (current && current.media) act({ do: 'source' }); }));
 ['mute', 'mic'].forEach(name => $(name).addEventListener('click', () => act({ do: name, value: $(name).getAttribute('aria-pressed') !== 'true' })));
 document.querySelectorAll('[data-media]').forEach(button => {
   setIcon(button, button.dataset.icon, '');
