@@ -8,7 +8,7 @@
   const logoKinds = ['app', 'web', 'path', 'claude'];
   const kindFields = ['open', 'args', 'process', 'tab', 'keys', 'action'];
   const colors = { blue: 'Xanh dương', aqua: 'Xanh ngọc', violet: 'Tím', green: 'Xanh lá', yellow: 'Vàng', orange: 'Cam', red: 'Đỏ', magenta: 'Hồng' };
-  const iconChoices = ['app', 'code', 'terminal', 'globe', 'chat', 'mail', 'folder', 'board', 'clipboard', 'crop', 'desktop', 'windows', 'left', 'right',
+  const iconChoices = ['app', 'code', 'terminal', 'globe', 'chat', 'mail', 'folder', 'board', 'clipboard', 'crop', 'desktop', 'screens', 'windows', 'left', 'right',
     'play', 'video', 'record', 'sound', 'headphones', 'mic', 'gauge', 'settings', 'lock', 'zalo', 'facebook', 'sun'];
   const modifiers = { ctrl: 'Ctrl', shift: 'Shift', alt: 'Alt', win: 'Win' };
   const keyNames = {
@@ -273,6 +273,8 @@
       form.appendChild(make('p', 'intro', t('Kéo một nút để đổi chỗ. Bấm vào nút để sửa. Thứ tự ở đây cũng là thứ tự trên iPad.')));
     } else {
       if (problem) form.appendChild(make('p', 'problem', t(problem)));
+      const paint = () => { form.className = 'c-' + (button.color || 'blue'); };
+      paint();
       form.appendChild(textField('Tên nút', button.label, '', value => { button.label = value; redrawKey(button); }));
 
       const kind = make('select');
@@ -280,13 +282,14 @@
       kind.value = kindOf(button);
       kind.addEventListener('change', () => {
         setKind(button, kind.value);
+        redrawKey(button);
         drawPanel();
         panel.querySelector('select').focus();
       });
       form.append(field('Khi bấm', kind), ...kindEditors[kindOf(button)](button));
 
-      form.appendChild(optionRow('Màu', Object.entries(colors).map(([value, name]) => [value, name, root => root.classList.add('b-' + value)]),
-        value => (button.color || 'blue') === value, value => { button.color = value; redrawKey(button); }));
+      form.appendChild(optionRow('Màu', Object.entries(colors).map(([value, name]) => [value, name, root => root.classList.add('swatch', 'c-' + value)]),
+        value => (button.color || 'blue') === value, value => { button.color = value; paint(); redrawKey(button); }));
       const hasLogo = logoKinds.includes(kindOf(button));
       const emoji = textField('Hoặc dán một emoji', icons[button.icon] || button.icon === 'logo' ? '' : button.icon, '🎮', value => {
         button.icon = [...value.trim()].length ? value.trim().slice(0, 12) : 'app';
@@ -294,7 +297,7 @@
         form.querySelectorAll('.icons [aria-pressed]').forEach(other => other.setAttribute('aria-pressed', 'false'));
       });
       form.append(optionRow('Biểu tượng', [...(hasLogo ? [['logo', 'Logo của app hoặc trang web', root => { root.textContent = 'Logo'; root.classList.add('wide'); }]] : []),
-        ...iconChoices.map(name => [name, name, root => root.appendChild(icon(name))])],
+        ...iconChoices.map(name => [name, name, root => root.appendChild(tile(name))])],
         name => (button.icon || 'app') === name,
         name => { button.icon = name; emoji.querySelector('input').value = ''; redrawKey(button); }, 'icons'), emoji);
 

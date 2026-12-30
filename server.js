@@ -172,18 +172,18 @@ async function refreshUsage() {
 
 // --- Claude sessions that want attention ----------------------------------------------
 // One that stops, or starts to wait for an answer, is news until somebody has looked at it:
-// tapped it, or had its window in front while using the PC.
+// tapped it, or had its window in front while using the PC. An error may stop one between two samples.
 
 const news = new Set();
 let kinds = new Map();
 
 function markTopics(topics, idle) {
   const before = kinds;
-  kinds = new Map(topics.map(topic => [topic.id, topic.status === 'busy' || topic.status === 'waiting' ? topic.status : 'idle']));
+  kinds = new Map(topics.map(topic => [topic.id, topic.status === 'busy' || topic.status === 'waiting' ? topic.status : topic.failed ? 'failed ' + topic.since : 'idle']));
   for (const topic of topics) {
     const kind = kinds.get(topic.id), was = before.get(topic.id);
     if (kind === 'busy' || topic.done || (topic.front && idle < 120)) news.delete(topic.id);
-    else if (kind !== was && (was || kind === 'waiting')) news.add(topic.id);
+    else if (kind !== was && (was || kind === 'waiting' || (topic.failed && Date.now() - topic.since < 10000))) news.add(topic.id);
     topic.fresh = news.has(topic.id);
   }
 }
@@ -206,10 +206,19 @@ function findReply(lines) {
     if (message && entry.message.id !== message.id) break;
     const text = entry.message.content.filter(part => part.type === 'text').map(part => part.text).join('\n').trim();
     if (!text || text === 'No response requested.') continue;
-    message = { id: entry.message.id, at: Date.parse(entry.timestamp) || null };
+    message = message || { id: entry.message.id, at: Date.parse(entry.timestamp) || null, failed: entry.isApiErrorMessage ? failure(entry) : undefined };
     parts.unshift(text);
   }
-  return message && { text: parts.join('\n\n'), at: message.at };
+  return message && { text: parts.join('\n\n'), at: message.at, failed: message.failed };
+}
+
+// Claude Code writes an error down as the last thing Claude said.
+function failure({ error, apiError, apiErrorStatus: status, apiErrorIsTransient: passing, apiErrorParams: details }) {
+  if (error === 'authentication_failed') return 'login';
+  if (apiError === 'connection_failed') return 'connection';
+  if (status >= 500 || (error === 'rate_limit' && passing)) return 'server';
+  if (error === 'rate_limit') return 'limit';
+  return details && details.context_full ? 'long' : 'other';
 }
 
 function lastReply(id) {
@@ -235,6 +244,28 @@ function lastReply(id) {
     known.size = size;
     return known.reply;
   } finally { fs.closeSync(handle); }
+}
+
+// The session itself only tells that it stopped. It did so because of an error if that is what was written last.
+let stops = new Map();  // session id -> { since, failed }
+
+function markFailures(topics) {
+  const before = stops;
+  stops = new Map();
+  for (const topic of topics) {
+    if (topic.status === 'busy' || topic.status === 'waiting') continue;
+    let known = before.get(topic.id);
+    // Looked at again for a moment, in case the words come after the status.
+    if (!known || known.since !== topic.since || Date.now() - topic.since < 6000) {
+      known = { since: topic.since };
+      try {
+        const reply = lastReply(topic.id);
+        if (reply && reply.failed && Math.abs(topic.since - reply.at) < 15000) known.failed = reply.failed;
+      } catch { /* Not readable: then it just stopped. */ }
+    }
+    stops.set(topic.id, known);
+    topic.failed = known.failed;
+  }
 }
 
 // --- What Claude asks ----------------------------------------------------------------------
@@ -630,6 +661,7 @@ function onSample(sample) {
   if (media) media.track = crypto.createHash('sha1').update(JSON.stringify([media.title, media.artist])).digest('hex').slice(0, 12);
   delete sample.type;
   sample.topics = (sample.topics || []).filter(topic => topic.pid !== usagePid);
+  markFailures(sample.topics);
   markTopics(sample.topics, sample.idle);
   markQuestions(sample.topics);
   sample.outputs = sample.outputs || [];

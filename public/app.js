@@ -16,6 +16,7 @@ const icons = {
   folder: 'M3 5h6l2 3h10v11H3z',
   crop: 'M7 2v15h15M2 7h15v15',
   desktop: 'M3 4h18v12H3zM12 16v4M8 20h8',
+  screens: 'M10 14H2V4h12v4M10 10h12v10H10zM13 15h5M16 13l2 2-2 2',
   windows: 'M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z',
   left: 'M20 12H4M10 6l-6 6 6 6',
   right: 'M4 12h16M14 6l6 6-6 6',
@@ -62,6 +63,57 @@ function svg(paths, viewBox) {
 }
 
 const icon = name => svg([{ d: icons[name], fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }], '0 0 24 24');
+
+// Icons for the deck keys: white shapes on a coloured tile, like the logos next to them. Drawn from
+// solid shapes ("fill") and lines ("line", 2.4 wide or "width"), some see-through ("soft") or in the
+// colour of the tile ("cut"). A name that is only in "icons" shows its line drawing.
+const flatIcons = {
+  app: [{ fill: 'M5.5 3.5h13a3 3 0 013 3V9h-19V6.5a3 3 0 013-3z' }, { fill: 'M2.5 10.5h19v7a3 3 0 01-3 3h-13a3 3 0 01-3-3z', soft: true }],
+  code: [{ line: 'M7.5 7L2.5 12l5 5M16.5 7l5 5-5 5', width: 2.8 }, { line: 'M13.8 4.5l-3.6 15', soft: true }],
+  terminal: [{ fill: 'M5 3h14a3 3 0 013 3v12a3 3 0 01-3 3H5a3 3 0 01-3-3V6a3 3 0 013-3z' }, { line: 'M6.5 8.5L10 12l-3.5 3.5M12.5 15.5h5', width: 2.2, cut: true }],
+  globe: [{ fill: 'M12 2a10 10 0 100 20 10 10 0 000-20z' }, { line: 'M1 12h22M12 1c-5.4 6-5.4 16 0 22M12 1c5.4 6 5.4 16 0 22', width: 1.7, cut: true }],
+  chat: [{ fill: 'M5.5 3h13A3.5 3.5 0 0122 6.5V14a3.5 3.5 0 01-3.5 3.5H12l-4.7 3.9a.8.8 0 01-1.3-.6v-3.3h-.5A3.5 3.5 0 012 14V6.5A3.5 3.5 0 015.5 3z' },
+    { line: 'M7.3 10.3h.01M12 10.3h.01M16.7 10.3h.01', width: 2.6, cut: true }],
+  mail: [{ fill: 'M5 4h14a3 3 0 013 3v10a3 3 0 01-3 3H5a3 3 0 01-3-3V7a3 3 0 013-3z' }, { line: 'M2 7.5l8.7 6a2.3 2.3 0 002.6 0l8.7-6', width: 1.9, cut: true }],
+  folder: [{ fill: 'M2 6.5A2.5 2.5 0 014.5 4h4a2 2 0 011.5.7L11.7 6.5h7.8A2.5 2.5 0 0122 9v3H2z', soft: true }, { fill: 'M2 9.5h20V18a2.5 2.5 0 01-2.5 2.5h-15A2.5 2.5 0 012 18z' }],
+  board: [{ fill: 'M4 3h2.5A1.5 1.5 0 018 4.5v15A1.5 1.5 0 016.5 21H4a1.5 1.5 0 01-1.5-1.5v-15A1.5 1.5 0 014 3zM17.5 3H20a1.5 1.5 0 011.5 1.5v11A1.5 1.5 0 0120 17h-2.5a1.5 1.5 0 01-1.5-1.5v-11A1.5 1.5 0 0117.5 3z' },
+    { fill: 'M10.75 3h2.5a1.5 1.5 0 011.5 1.5v7a1.5 1.5 0 01-1.5 1.5h-2.5a1.5 1.5 0 01-1.5-1.5v-7a1.5 1.5 0 011.5-1.5z', soft: true }],
+  clipboard: [{ fill: 'M6.5 3.5h11A2.5 2.5 0 0120 6v14a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 20V6a2.5 2.5 0 012.5-2.5z', soft: true },
+    { fill: 'M9.5 1.5h5A1.5 1.5 0 0116 3v2a1.5 1.5 0 01-1.5 1.5h-5A1.5 1.5 0 018 5V3a1.5 1.5 0 011.5-1.5z' }, { line: 'M8.5 11.5h7M8.5 16.5h4.5', width: 2.2 }],
+  crop: [{ line: 'M2.5 8V5.5a3 3 0 013-3H8M16 2.5h2.5a3 3 0 013 3V8M21.5 16v2.5a3 3 0 01-3 3H16M8 21.5H5.5a3 3 0 01-3-3V16' },
+    { fill: 'M8.3 8.2h.9l.8-1.2h4l.8 1.2h.9A1.8 1.8 0 0117.5 10v4.7a1.8 1.8 0 01-1.8 1.8H8.3a1.8 1.8 0 01-1.8-1.8V10a1.8 1.8 0 011.8-1.8z' },
+    { fill: 'M12 10a2.2 2.2 0 100 4.4 2.2 2.2 0 000-4.4z', cut: true }],
+  desktop: [{ fill: 'M4.5 2.5h15A2.5 2.5 0 0122 5v9.5a2.5 2.5 0 01-2.5 2.5h-15A2.5 2.5 0 012 14.5V5a2.5 2.5 0 012.5-2.5z' }, { line: 'M12 18.5v2.3M7.5 21h9', soft: true }],
+  screens: [{ fill: 'M3 2h10a2 2 0 012 2v3.5h-3A4.5 4.5 0 007.5 12v1H3a2 2 0 01-2-2V4a2 2 0 012-2z', soft: true },
+    { fill: 'M12 9.5h9a2 2 0 012 2v7.5a2 2 0 01-2 2h-9a2 2 0 01-2-2v-7.5a2 2 0 012-2z' }, { line: 'M13.5 15.3h5.5M16.8 13l2.3 2.3-2.3 2.3', width: 1.9, cut: true }],
+  windows: [{ fill: 'M4 3h6a1 1 0 011 1v7H3V4a1 1 0 011-1zM13 3h7a1 1 0 011 1v7h-8zM3 13h8v8H4a1 1 0 01-1-1zM13 13h8v7a1 1 0 01-1 1h-7z' }],
+  left: [{ line: 'M20 12H5M11 5.5L4.5 12l6.5 6.5', width: 3 }],
+  right: [{ line: 'M4 12h15M13 5.5l6.5 6.5-6.5 6.5', width: 3 }],
+  play: [{ fill: 'M6 4.8a2 2 0 013-1.7l11.8 7.2a2 2 0 010 3.4L9 20.9a2 2 0 01-3-1.7z' }],
+  pause: [{ fill: 'M6.5 3h2A1.5 1.5 0 0110 4.5v15A1.5 1.5 0 018.5 21h-2A1.5 1.5 0 015 19.5v-15A1.5 1.5 0 016.5 3zM15.5 3h2A1.5 1.5 0 0119 4.5v15a1.5 1.5 0 01-1.5 1.5h-2a1.5 1.5 0 01-1.5-1.5v-15A1.5 1.5 0 0115.5 3z' }],
+  video: [{ fill: 'M5.5 4h13A3.5 3.5 0 0122 7.5v9a3.5 3.5 0 01-3.5 3.5h-13A3.5 3.5 0 012 16.5v-9A3.5 3.5 0 015.5 4z' }, { fill: 'M9.5 9.2a1 1 0 011.5-.9l4.8 2.8a1 1 0 010 1.7L11 15.6a1 1 0 01-1.5-.9z', cut: true }],
+  record: [{ line: 'M12 2.5a9.5 9.5 0 100 19 9.5 9.5 0 000-19z', soft: true }, { fill: 'M12 6.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11z' }],
+  sound: [{ fill: 'M3 8.5h3.3l4.9-4.3a1.1 1.1 0 011.8.8v14a1.1 1.1 0 01-1.8.8l-4.9-4.3H3A1.5 1.5 0 011.5 14v-4A1.5 1.5 0 013 8.5z' }, { line: 'M16.5 9a4.3 4.3 0 010 6' }, { line: 'M19.3 5.5a9.2 9.2 0 010 13', soft: true }],
+  muted: [{ fill: 'M3 8.5h3.3l4.9-4.3a1.1 1.1 0 011.8.8v14a1.1 1.1 0 01-1.8.8l-4.9-4.3H3A1.5 1.5 0 011.5 14v-4A1.5 1.5 0 013 8.5z' }, { line: 'M17 9.3l5.4 5.4M22.4 9.3L17 14.7' }],
+  headphones: [{ line: 'M3.5 15v-3a8.5 8.5 0 0117 0v3', soft: true }, { fill: 'M4.3 13H6a2 2 0 012 2v4.5a2 2 0 01-2 2H4.3a2 2 0 01-2-2V15a2 2 0 012-2zM18 13h1.7a2 2 0 012 2v4.5a2 2 0 01-2 2H18a2 2 0 01-2-2V15a2 2 0 012-2z' }],
+  mic: [{ fill: 'M12 1.5A4 4 0 0116 5.5V11a4 4 0 01-8 0V5.5a4 4 0 014-4z' }, { line: 'M4.5 11a7.5 7.5 0 0015 0M12 18.5V22', soft: true }],
+  micoff: [{ fill: 'M12 1.5A4 4 0 0116 5.5V11a4 4 0 01-8 0V5.5a4 4 0 014-4z' }, { line: 'M4.5 11a7.5 7.5 0 0015 0M12 18.5V22', soft: true },
+    { line: 'M3.5 3.5l17 17', width: 5.5, cut: true }, { line: 'M3.5 3.5l17 17', width: 2.2 }],
+  gauge: [{ line: 'M4.3 18.5a9.5 9.5 0 1115.4 0', width: 3, soft: true }, { line: 'M12 13.5l4.3-5', width: 2.6 }, { fill: 'M12 11a2.7 2.7 0 100 5.4 2.7 2.7 0 000-5.4z' }],
+  settings: [{ line: 'M3 7.5h18M3 16.5h18', width: 2.6, soft: true }, { fill: 'M15.5 4a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM8.5 13a3.5 3.5 0 100 7 3.5 3.5 0 000-7z' }],
+  lock: [{ line: 'M7.5 10V7a4.5 4.5 0 019 0v3', width: 2.6, soft: true }, { fill: 'M6.5 9.5h11A2.5 2.5 0 0120 12v7.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 19.5V12a2.5 2.5 0 012.5-2.5z' }, { line: 'M12 14.8v2', width: 2.8, cut: true }],
+  zalo: [{ fill: 'M5.5 3h13A3.5 3.5 0 0122 6.5V14a3.5 3.5 0 01-3.5 3.5H12l-4.7 3.9a.8.8 0 01-1.3-.6v-3.3h-.5A3.5 3.5 0 012 14V6.5A3.5 3.5 0 015.5 3z' }, { line: 'M9 7.3h6l-6 6h6', width: 2, cut: true }],
+  facebook: [{ fill: 'M13.8 22v-8.3h3l.6-3.7h-3.6V7.8c0-1.2.6-2 2.1-2h1.7V2.5c-.6-.1-1.5-.2-2.5-.2-3 0-5 1.8-5 5V10H7v3.7h3.1V22z' }],
+  sun: [{ fill: 'M12 7a5 5 0 100 10 5 5 0 000-10z' }, { line: 'M12 1.8v1.4M12 20.8v1.4M1.8 12h1.4M20.8 12h1.4M4.8 4.8l1 1M18.2 18.2l1 1M4.8 19.2l1-1M18.2 5.8l1-1', soft: true }],
+};
+
+function tile(name) {
+  const layers = flatIcons[name] || [{ line: icons[name], width: 1.8 }];
+  const drawing = svg(layers.map(layer => ({ d: layer.fill || layer.line, 'stroke-width': layer.width || 2.4,
+    class: (layer.fill ? 'fill' : 'line') + (layer.soft ? ' soft' : '') + (layer.cut ? ' cut' : '') })), '-6 -6 36 36');
+  drawing.setAttribute('class', 'tile');
+  return drawing;
+}
 
 function setIcon(button, name, label) {
   if (button.dataset.shown === name + label) return;
@@ -307,12 +359,12 @@ function makeKey(button) {
     logo.alt = '';
     logo.draggable = false;
     logo.addEventListener('load', () => markPlain(logo));
-    logo.addEventListener('error', () => logo.replaceWith(icon(web ? 'globe' : 'app')));
+    logo.addEventListener('error', () => logo.replaceWith(tile(web ? 'globe' : 'app')));
     // The editor's drafts have no id yet.
     logo.src = '/api/logo?' + (button.id ? 'id=' + button.id : 'target=' + encodeURIComponent(target));
     key.appendChild(logo);
   } else if (button.icon && !icons[button.icon]) key.appendChild(make('span', 'glyph', button.icon));
-  else key.appendChild(icon(button.icon || 'app'));
+  else key.appendChild(tile(button.icon || 'app'));
   key.appendChild(make('span', 'name', button.label));
   return key;
 }
@@ -385,7 +437,7 @@ function renderSoundKeys(sample) {
       key.classList.toggle(kind.style, !!state);
       key.setAttribute('aria-pressed', String(!!state));
     }
-    if (icons[key.dataset.icon]) key.replaceChild(icon(state ? shown.icon : key.dataset.icon), key.firstChild);
+    if (icons[key.dataset.icon]) key.replaceChild(tile(state ? shown.icon : key.dataset.icon), key.firstChild);
     if (!key.classList.contains('ask')) key.querySelector('.name').textContent = text;
   });
 }
@@ -474,6 +526,14 @@ $('teams').addEventListener('click', () => act({ do: 'teams' }));
 const TOPICS_PER_PAGE = 4;
 let topicPage = 0;
 
+const failures = { limit: 'Hết hạn mức', server: 'Máy chủ Claude đang lỗi', connection: 'Mất kết nối', login: 'Cần đăng nhập lại', long: 'Phiên quá dài' };
+
+function topicStatus(topic, now) {
+  const time = elapsed(now - topic.since);
+  return topic.status === 'busy' ? t('Đang chạy {0}', time) : topic.status === 'waiting' ? t('Đang chờ bạn {0}', time)
+    : topic.failed ? t('Gặp lỗi {0} trước', time) : topic.status === 'idle' ? t('Đã dừng {0} trước', time) : t('Trạng thái: {0}, {1}', topic.status, time);
+}
+
 function renderTopics(topics, now) {
   const rank = topic => topic.done ? 4 : { waiting: 1, busy: 2 }[topic.status] || 3;
   topics.sort((a, b) => rank(a) - rank(b) || b.since - a.since);
@@ -508,11 +568,9 @@ function renderTopics(topics, now) {
     }
     row.dataset.id = topic.id;
     const known = ['busy', 'idle', 'waiting'].includes(topic.status);
-    row.className = 'topic ' + (known ? topic.status : 'other') + (topic.done ? ' done' : '') + (topic.fresh && topic.status !== 'waiting' ? ' fresh' : '');
-    const time = elapsed(now - topic.since);
-    const status = topic.status === 'busy' ? t('Đang chạy {0}', time) : topic.status === 'waiting' ? t('Đang chờ bạn {0}', time) : topic.status === 'idle' ? t('Đã dừng {0} trước', time) : t('Trạng thái: {0}, {1}', topic.status, time);
+    row.className = 'topic ' + (known ? topic.status : 'other') + (topic.done ? ' done' : '') + (topic.fresh && topic.status !== 'waiting' ? ' fresh' : '') + (topic.failed ? ' failed' : '');
     row.querySelector('strong').textContent = topic.name || t('(chưa có tên)');
-    row.querySelector('span').textContent = (topic.main ? t('Ở màn chính') + ' · ' : '') + status + ' · ' + topic.folder;
+    row.querySelector('span').textContent = (topic.main ? t('Ở màn chính') + ' · ' : '') + topicStatus(topic, now) + ' · ' + topic.folder;
   });
   if (!topics.length) list.appendChild(make('p', 'empty', t('Không có phiên Claude nào đang mở.')));
 
@@ -531,13 +589,17 @@ function openTopic(topic) {
   act({ do: topic.vscode ? 'topic' : 'seen', id: topic.id });
 }
 
-// The sessions worth telling about: those that wait for an answer, else those that have just finished.
+// The sessions worth telling about: those that wait for an answer, else those that an error stopped, else
+// those that have just finished.
 function claudeNews(topics, now) {
-  const waiting = topics.filter(topic => topic.fresh && topic.status === 'waiting');
-  const list = waiting.length ? waiting : topics.filter(topic => topic.fresh && now - topic.since < 15 * 60000).sort((a, b) => b.since - a.since);
-  const names = list.map(topic => topic.name || t('(chưa có tên)'));
-  return { first: list[0], waiting: !!waiting.length, isNew: !!list.length && now - list[0].since < 60000, names: names.join(', '),
-    title: (waiting.length ? t('Claude chờ bạn') : t('Claude xong')) + (list.length > 1 ? ' (' + list.length + ')' : '') };
+  const fresh = topics.filter(topic => topic.fresh).sort((a, b) => b.since - a.since);
+  const waiting = fresh.filter(topic => topic.status === 'waiting');
+  const failed = fresh.filter(topic => topic.failed);
+  const list = waiting.length ? waiting : failed.length ? failed : fresh.filter(topic => now - topic.since < 15 * 60000);
+  const reasons = list === failed ? failed.map(topic => failures[topic.failed]).filter((reason, index, all) => reason && all.indexOf(reason) === index).map(reason => t(reason)) : [];
+  return { first: list[0], kind: list === waiting ? 'waiting' : list === failed ? 'failed' : 'finished', isNew: !!list.length && now - list[0].since < 60000,
+    note: reasons.concat(list.map(topic => topic.name || t('(chưa có tên)')).join(', ')).join(' · '),
+    title: t(list === waiting ? 'Claude chờ bạn' : list === failed ? 'Claude gặp lỗi' : 'Claude xong') + (list.length > 1 ? ' (' + list.length + ')' : '') };
 }
 
 function renderClaude(topics, now) {
@@ -545,9 +607,9 @@ function renderClaude(topics, now) {
   $('claude').hidden = !news.first;
   document.querySelector('.top').classList.toggle('alerting', !!news.first || $('teams').classList.contains('unread'));
   if (!news.first) return;
-  $('claude').className = 'claude' + (news.waiting ? ' waiting' : '') + (news.isNew ? ' new' : '');
+  $('claude').className = 'claude ' + news.kind + (news.isNew ? ' new' : '');
   setIcon($('claudeMain'), 'chat', news.title);
-  $('claudeNote').textContent = news.names;
+  $('claudeNote').textContent = news.note;
 }
 
 $('claude').addEventListener('click', () => {
@@ -624,9 +686,9 @@ const announced = new Set();   // What has already come up by itself.
 const readerTopic = () => reader && current.topics.find(topic => topic.id === reader.id);
 const isFinished = topic => topic.fresh && topic.status !== 'waiting';
 
-// Without an id: what most likely matters. Questions first, then news, then what was said last.
+// Without an id: what most likely matters. Questions first, then errors, then other news, then what was said last.
 function openReader(id, auto) {
-  const rank = topic => topic.asking ? 0 : topic.status === 'waiting' ? 1 : topic.fresh ? 2 : topic.done ? 4 : 3;
+  const rank = topic => topic.asking ? 0 : topic.status === 'waiting' ? 1 : topic.fresh ? (topic.failed ? 2 : 3) : topic.done ? 5 : 4;
   const topics = (current && current.topics || []).slice().sort((a, b) => rank(a) - rank(b) || b.since - a.since);
   if (!topics.length) { toast('Không có phiên Claude nào đang mở.'); return; }
   reader = { ids: topics.map(topic => topic.id), auto: !!auto, at: Date.now() };
@@ -668,10 +730,8 @@ function renderReader() {
   const topic = readerTopic();
   if (!topic) { closeReader(); return; }
   const { reply, question } = reader;
-  const time = elapsed(current.t - topic.since);
-  const status = topic.status === 'busy' ? t('Đang chạy {0}', time) : topic.status === 'waiting' ? t('Đang chờ bạn {0}', time) : t('Đã dừng {0} trước', time);
   $('readerTitle').textContent = topic.name || t('(chưa có tên)');
-  $('readerNote').textContent = [topic.folder, status, reply && reply.at && t('Claude nói lúc {0}', new Date(reply.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false })),
+  $('readerNote').textContent = [topic.folder, topicStatus(topic, current.t), failures[topic.failed] && '⚠ ' + t(failures[topic.failed]), reply && reply.at && t('Claude nói lúc {0}', new Date(reply.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false })),
     topic.status === 'waiting' && reader.shown !== null && !question && '⚠ ' + t('Trả lời trên máy tính')].filter(Boolean).join(' · ');
   $('readerOpen').hidden = !topic.vscode;
   const ids = reader.ids.filter(id => current.topics.some(one => one.id === id));
@@ -762,7 +822,7 @@ function followClaude() {
   if (!due.length || look.read !== 'show' || !keepAwake || editing || current.locked || now - touchedAt < 3000) return;
   if (!$('rest').hidden || [...document.querySelectorAll('.overlay')].some(overlay => !overlay.hidden)) return;
   due.forEach(topic => announced.add(topic.asking || topic.id + topic.since));
-  openReader((due.find(topic => topic.asking) || due[0]).id, true);
+  openReader((due.find(topic => topic.asking) || due.find(topic => topic.failed) || due[0]).id, true);
 }
 
 // A finger already on its way to a button must not answer or close what has just come up.
@@ -1152,8 +1212,8 @@ function renderRest() {
 
   const news = claudeNews(current && current.topics || [], now);
   $('restClaude').hidden = offline || !news.first;
-  $('restClaude').className = 'rest-teams' + (news.waiting ? '' : ' finished') + (news.isNew ? ' new' : '');
-  $('restClaude').textContent = news.title + ': ' + news.names;
+  $('restClaude').className = 'rest-teams ' + news.kind + (news.isNew ? ' new' : '');
+  $('restClaude').textContent = news.title + ': ' + news.note;
 
   if (weather) setIcon($('restWeather'), sky(weather.code, weather.day)[0], [decimal(weather.temperature, 0) + '°C', skyName(weather.code, weather.day), rainNews(now)].filter(Boolean).join(' · '));
   const topics = current && current.topics ? current.topics.filter(topic => !topic.done) : [];

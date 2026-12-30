@@ -30,7 +30,7 @@ Optional:
 - `"confirm": true` asks for a second tap.
 - `"color"`: blue, aqua, violet, orange, yellow, magenta, green, red.
 - `"icon"`: `"logo"` for the icon of the app or web site, or of Claude for its button (site icons are kept in `site-icons/`),
-  an emoji, or a name from `icons` in `public/app.js`.
+  an emoji, or a name from `icons` in `public/app.js`, drawn in white on a tile in the button's `color`.
 
 Backslashes in JSON are doubled: `"C:\\Projects"`. Changing `port` needs a restart, and the same change in `start-dashboard.vbs`.
 
@@ -51,9 +51,10 @@ Tapping the cover or the title opens the browser tab (Edge, Chrome or Brave) or 
 
 ## Claude sessions
 
-A bar at the top tells when a session waits for an answer or has finished, on the rest screen too. Tapping it shows what Claude
-said last. The bar goes away once that was closed, the session was tapped, or its window was in front while the PC was in use,
-and after 15 minutes for a finished one.
+A bar at the top tells when a session waits for an answer (yellow), was stopped by an error (red, with the reason: usage limit,
+Claude servers, connection, login or a session that got too long) or has finished (green), on the rest screen too. Tapping it
+shows what Claude said last, or the error. The bar goes away once that was closed, the session was tapped, or its window was in
+front while the PC was in use, and after 15 minutes for a finished one.
 
 On the iPad those words also come up by themselves, unless the screen was touched in the last three seconds or the session is in
 front on the PC. They go again two minutes after the last touch. "Khi Claude xong hoặc hỏi" under theme and language turns this
@@ -73,6 +74,14 @@ When Claude asks a question with choices, the iPad can answer it. This needs a h
 
 VS Code shows the question as usual, and whichever is answered first counts. While the dashboard is not running, nothing changes.
 Sessions that are already open notice the hook too. The iPad can only pick among the choices; typing another answer needs the PC.
+
+Often Claude just writes its options as text, which gives no buttons. A few lines in `~/.claude/CLAUDE.md` change that for new
+sessions:
+
+```markdown
+When a reply ends with a choice for me to make (numbered options, a yes/no go-ahead), ask it with the AskUserQuestion tool
+instead of writing the options as plain text. First write the explanation and your recommendation as normal text, then ask.
+```
 
 ## Teams meetings
 

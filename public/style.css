@@ -18,6 +18,7 @@
   --warning: #fbb315;
   --critical: #d63536;
   --special: #fbb315;
+  --tile: #2f7fe0;
   --edge: #474747;
   --track: #0e3d7e;
   --key: #242424;
@@ -153,13 +154,14 @@ h2 { font-size: 15px; font-weight: 600; }
 }
 .claude { margin-left: 18px; background: #1b7439; white-space: nowrap; }
 .claude.waiting { background: #fbb315; color: #191919; }
+.claude.failed { background: var(--critical); }
 .teams.unread + .claude { margin-left: 10px; }
 .teams.unread svg, .claude svg { flex: none; width: 24px; height: 24px; margin-right: 10px; }
 .teams.unread span, .claude span { flex: none; display: flex; align-items: center; font-size: 18px; font-weight: 700; }
 .teams.unread small, .claude small { display: block; min-width: 0; margin-left: 14px; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .teams.new, .rest-teams.new { animation: attention 1s ease-in-out infinite; }
 .alerting .date, .alerting .battery { display: none; }
-.claude.new, .rest-teams.finished.new { animation: glow 1s ease-in-out infinite; }
+.claude.new, .rest-teams.finished.new, .rest-teams.failed.new { animation: glow 1s ease-in-out infinite; }
 @keyframes attention { 50% { background: #8b8ff0; } }
 @keyframes glow { 50% { opacity: .75; } }
 .link::before {
@@ -221,13 +223,22 @@ h2 { font-size: 15px; font-weight: 600; }
   font-size: 14px; font-weight: 500; text-align: center; line-height: 1.2;
   transition: transform .08s, background-color .15s;
 }
-.deck-key svg, .deck-key .glyph { width: 38px; height: 38px; margin: 5px 0 12px; font-size: 34px; line-height: 38px; }
-.deck-key img { display: block; width: 48px; height: 48px; margin-bottom: 7px; pointer-events: none; }
+.deck-key .glyph { width: 38px; height: 38px; margin: 5px 0 12px; font-size: 34px; line-height: 38px; }
+.deck-key img, .deck-key .tile { display: block; width: 48px; height: 48px; margin-bottom: 7px; pointer-events: none; }
+.tile { border-radius: 11px; background: var(--tile); color: #fff; }
+.tile .fill { fill: currentColor; }
+.tile .line { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.tile .soft { opacity: .6; }
+.tile .fill.cut { fill: var(--tile); }
+.tile .line.cut { stroke: var(--tile); }
+/* The same in every theme, like the logos. */
+.c-blue { --tile: #2f7fe0; } .c-aqua { --tile: #0b9683; } .c-violet { --tile: #7a5be0; } .c-green { --tile: #1c9444; }
+.c-yellow { --tile: #b87c00; } .c-orange { --tile: #e2601a; } .c-red { --tile: #dd4340; } .c-magenta { --tile: #d4427e; }
 .deck-key .site { border-radius: 11px; object-fit: contain; }
 [data-theme="light"] .plain-white, [data-theme="dark"] .plain-black, [data-theme="darkglass"] .plain-black, [data-theme="glass"] .plain-black { filter: invert(1); }
 .deck-key:active, .deck-key.busy { transform: scale(.95); background: var(--pressed); }
-.deck-key.off { background: var(--critical); color: #fff; }
-.deck-key.off svg { color: #fff; }
+.deck-key.off { --tile: #fff; background: var(--critical); color: #fff; }
+.deck-key.off .tile { color: var(--critical); }
 .deck-key.ok { background: var(--good-fill); }
 .deck-key.failed { background: var(--bad-fill); }
 .deck-key.ask { background: var(--warn-fill); }
@@ -237,14 +248,11 @@ h2 { font-size: 15px; font-weight: 600; }
   background: var(--critical); color: #fff; font-size: 16px; font-weight: 700; line-height: 28px;
 }
 .deck-note { grid-column: 1 / -1; align-self: center; color: var(--muted); text-align: center; -webkit-user-select: text; user-select: text; }
-.c-blue svg { color: var(--blue); } .c-aqua svg { color: var(--aqua); } .c-violet svg { color: var(--violet); }
-.c-orange svg { color: var(--orange); } .c-yellow svg { color: var(--yellow); } .c-magenta svg { color: var(--magenta); }
-.c-green svg { color: var(--green); } .c-red svg { color: var(--red); }
 
 @media (max-height: 740px) {
   .deck-key { padding: 6px; }
-  .deck-key svg, .deck-key .glyph { width: 32px; height: 32px; margin: 4px 0 8px; font-size: 28px; line-height: 32px; }
-  .deck-key img { width: 40px; height: 40px; margin-bottom: 4px; }
+  .deck-key .glyph { width: 32px; height: 32px; margin: 4px 0 8px; font-size: 28px; line-height: 32px; }
+  .deck-key img, .deck-key .tile { width: 40px; height: 40px; margin-bottom: 4px; }
 }
 
 /* --- Weather --- */
@@ -317,6 +325,8 @@ h2 { font-size: 15px; font-weight: 600; }
 .pager span { color: var(--muted); }
 .topic.fresh { background: var(--good-fill); }
 .topic.fresh strong { font-weight: 700; }
+.topic.failed i { background: var(--critical); }
+.topic.failed.fresh { background: var(--bad-fill); }
 .topic.done { opacity: .5; }
 .topic.done i { background: var(--muted); }
 .topic.done strong { text-decoration: line-through; }
@@ -421,6 +431,7 @@ h2 { font-size: 15px; font-weight: 600; }
 .rest .rest-teams { display: inline-block; max-width: 90vw; margin-bottom: 10px; padding: 14px 28px; border-radius: 18px; background: var(--warn-fill); color: var(--text); font-size: 30px; font-weight: 700; }
 .rest .rest-teams.unread { background: #5b5fc7; color: #fff; }
 .rest .rest-teams.finished { background: #1b7439; color: #fff; }
+.rest .rest-teams.failed { background: var(--critical); color: #fff; }
 
 /* --- Pairing, panel, messages --- */
 
@@ -551,13 +562,12 @@ h2 { font-size: 15px; font-weight: 600; }
 .choices button { display: flex; align-items: center; justify-content: center; width: 33px; height: 36px; margin: 3px; border-radius: 9px; background: var(--raised); }
 .choices button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
 .choices .wide { width: auto; padding: 0 10px; font-size: 13px; }
-.choices svg { width: 21px; height: 21px; }
+.icons button { padding: 0; }
+.choices .tile { flex: none; width: 27px; height: 27px; border-radius: 6px; }
+.choices .swatch { background: var(--tile); }
 .choices.modifiers { margin-bottom: 6px; }
 .choices.modifiers button { width: auto; padding: 0 14px; }
 .choices.modifiers button[aria-pressed="true"] { background: #2370cd; box-shadow: none; }
-.b-blue { background: var(--blue) !important; } .b-aqua { background: var(--aqua) !important; } .b-violet { background: var(--violet) !important; }
-.b-orange { background: var(--orange) !important; } .b-yellow { background: var(--yellow) !important; } .b-magenta { background: var(--magenta) !important; }
-.b-green { background: var(--green) !important; } .b-red { background: var(--red) !important; }
 .editor .problem { margin-bottom: 14px; padding: 10px 12px; border-radius: 9px; background: var(--bad-fill); }
 .editor .actions { display: flex; }
 .editor .actions .ghost { flex: 1; padding: 9px 6px; margin-right: 8px; }
