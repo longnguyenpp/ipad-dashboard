@@ -12,6 +12,7 @@
     { "label": "Phát nhạc", "icon": "play", "color": "orange", "action": "playpause" },
     { "label": "Tắt âm", "icon": "sound", "color": "orange", "action": "mute" },
     { "label": "Tắt mic", "icon": "mic", "color": "orange", "action": "mic" },
-    { "label": "Khóa máy", "icon": "lock", "color": "violet", "action": "lock", "confirm": true }
+    { "label": "Khóa máy", "icon": "lock", "color": "violet", "action": "lock", "confirm": true },
+    { "label": "Đổi màn", "icon": "desktop", "color": "aqua", "keys": "win+shift+right" }
   ]
 }

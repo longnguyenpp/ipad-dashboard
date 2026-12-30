@@ -119,6 +119,7 @@ const englishTexts = {
   'Tắt âm': 'Mute',
   'Tắt mic': 'Mute mic',
   'Khóa máy': 'Lock PC',
+  'Đổi màn': 'Switch screen',
 
   // editor.js
   'Mở app': 'Open an app',
