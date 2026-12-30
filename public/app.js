@@ -301,14 +301,15 @@ function makeKey(button) {
   const key = make('button', 'deck-key c-' + (/^[a-z]+$/.test(button.color) ? button.color : 'blue'));
   key.type = 'button';
   if (button.icon === 'logo') {
-    const web = button.web || /^https?:/i.test(button.open || '');
+    const target = button.action === 'claude' ? 'https://claude.ai/' : button.open || '';
+    const web = button.web || /^https?:/i.test(target);
     const logo = make('img', web ? 'site' : '');
     logo.alt = '';
     logo.draggable = false;
     logo.addEventListener('load', () => markPlain(logo));
     logo.addEventListener('error', () => logo.replaceWith(icon(web ? 'globe' : 'app')));
     // The editor's drafts have no id yet.
-    logo.src = '/api/logo?' + (button.id ? 'id=' + button.id : 'target=' + encodeURIComponent(button.open));
+    logo.src = '/api/logo?' + (button.id ? 'id=' + button.id : 'target=' + encodeURIComponent(target));
     key.appendChild(logo);
   } else if (button.icon && !icons[button.icon]) key.appendChild(make('span', 'glyph', button.icon));
   else key.appendChild(icon(button.icon || 'app'));

@@ -29,7 +29,7 @@ Optional:
 
 - `"confirm": true` asks for a second tap.
 - `"color"`: blue, aqua, violet, orange, yellow, magenta, green, red.
-- `"icon"`: `"logo"` for the icon of the app or web site (site icons are kept in `site-icons/`),
+- `"icon"`: `"logo"` for the icon of the app or web site, or of Claude for its button (site icons are kept in `site-icons/`),
   an emoji, or a name from `icons` in `public/app.js`.
 
 Backslashes in JSON are doubled: `"C:\\Projects"`. Changing `port` needs a restart, and the same change in `start-dashboard.vbs`.

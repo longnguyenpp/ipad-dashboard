@@ -48,7 +48,8 @@ function toCommand(button) {
   if (!button || typeof button.label !== 'string' || !button.label.trim()) throw new Error('mỗi nút cần có "label"');
   if (typeof button.keys === 'string') return { do: 'keys', keys: button.keys };
   if (typeof button.open === 'string') return { do: 'open', target: button.open, args: button.args, process: button.process, tab: button.tab };
-  if (['lock', 'mute', 'mic', 'output', 'claude'].includes(button.action)) return { do: button.action };
+  if (['lock', 'mute', 'mic', 'output'].includes(button.action)) return { do: button.action };
+  if (button.action === 'claude') return { do: 'claude', target: 'https://claude.ai/' };  // Only for its logo.
   if (button.action === 'playpause') return { do: 'keys', keys: 'playpause' };
   throw new Error(`nút "${button.label}" cần có "open", "keys" hoặc "action" (lock, mute, mic, playpause, output, claude)`);
 }
@@ -432,7 +433,7 @@ function saveButtons({ rev, buttons }) {
 
 const buttonsView = () => ({
   error: configError,
-  buttons: config.buttons.map(b => ({ id: b.id, label: b.label, icon: b.icon, color: b.color, confirm: !!b.confirm, action: b.action, web: isWeb(b.open || ''), teams: b.process === 'ms-teams' })),
+  buttons: config.buttons.map(b => ({ id: b.id, label: b.label, icon: b.icon, color: b.color, confirm: !!b.confirm, action: b.action, web: isWeb(commands.get(b.id).target || ''), teams: b.process === 'ms-teams' })),
 });
 
 // --- Agent process -------------------------------------------------------------
