@@ -22,6 +22,8 @@ Or edit `config.json` by hand; open pages update when it is saved. Each button h
 | `"action": "lock"` | Locks the PC. |
 | `"action": "mute"` or `"mic"` | Switches the sound or the microphone off and on. The button turns red while it is off. |
 | `"action": "playpause"` | Plays or pauses the current media. The button shows which. |
+| `"action": "output"` | Sends the sound back to the speakers or headphones used before, and lists them all to choose from. The button shows where the sound goes. |
+| `"action": "claude"` | Shows what Claude said last, see below. |
 
 Optional:
 
@@ -49,9 +51,28 @@ Tapping the cover or the title opens the browser tab (Edge, Chrome or Brave) or 
 
 ## Claude sessions
 
-A bar at the top tells when a session waits for an answer or has finished, on the rest screen too. Tapping it opens the
-session. It goes away once the session has been tapped, or its window was in front while the PC was in use, and after 15 minutes
-for a finished one.
+A bar at the top tells when a session waits for an answer or has finished, on the rest screen too. Tapping it shows what Claude
+said last. The bar goes away once that was closed, the session was tapped, or its window was in front while the PC was in use,
+and after 15 minutes for a finished one.
+
+On the iPad those words also come up by themselves, unless the screen was touched in the last three seconds or the session is in
+front on the PC. They go again two minutes after the last touch. "Khi Claude xong hoặc hỏi" under theme and language turns this
+off. Nothing can be read or answered while the PC is locked.
+
+### Answering questions
+
+When Claude asks a question with choices, the iPad can answer it. This needs a hook in `~/.claude/settings.json`:
+
+```json
+"hooks": {
+  "PermissionRequest": [
+    { "matcher": "AskUserQuestion", "hooks": [{ "type": "http", "url": "http://127.0.0.1:8790/api/question", "timeout": 86400 }] }
+  ]
+}
+```
+
+VS Code shows the question as usual, and whichever is answered first counts. While the dashboard is not running, nothing changes.
+Sessions that are already open notice the hook too. The iPad can only pick among the choices; typing another answer needs the PC.
 
 ## Teams meetings
 
@@ -92,6 +113,10 @@ Tapping it shows the temperature and the chance of rain hour by hour, until the 
   The window is found by its title, so this needs the topic's own tab name to be in the title.
 - Claude topics come from `~/.claude/sessions`, an internal format that a Claude Code update may change. Ticks made in the older `claude-topics-widget`, if it is installed next to this folder, show up here, read only.
 
+- What Claude said last comes from the conversation files in `~/.claude/projects`, also an internal format. They are only read when
+  a page asks, for a session that is open, and nothing of them is stored or logged.
+- Switching the sound output uses `IPolicyConfig`, the undocumented interface behind the sound settings of Windows. The device for
+  calls moves along if it was the same one.
 - Unread Teams messages: Teams reports its unread count to Windows as a badge, stored in
   `%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`. Only that count and the titles of pending Teams toasts
   (who wrote) are read, never message text. What counts as unread is up to Teams. The header warns when Teams is not running or
@@ -106,6 +131,6 @@ Tapping it shows the temperature and the chance of rain hour by hour, until the 
 ## Security
 
 Other devices must enter the PIN once; five wrong tries lock pairing for five minutes. A paired device can only
-trigger what is in `config.json`, plus volume, mute, media keys, opening what is playing or a listed topic, refreshing the Claude usage and the
-Teams meeting buttons. Traffic is plain HTTP,
-so use it on a Wi-Fi you trust and stop it on public ones.
+trigger what is in `config.json`, plus volume, mute, media keys, the sound output, opening what is playing or a listed topic,
+refreshing the Claude usage and the Teams meeting buttons. It can also read the last words of open Claude sessions and pick among
+the answers Claude offers, but not type any. Traffic is plain HTTP, so use it on a Wi-Fi you trust and stop it on public ones.

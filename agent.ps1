@@ -30,15 +30,55 @@ namespace Deck
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IMMDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(int flow, int stateMask, out IntPtr devices);
+        [PreserveSig] int EnumAudioEndpoints(int flow, int stateMask, out IMMDeviceCollection devices);
         [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDeviceCollection
+    {
+        void GetCount(out int count);
+        void Item(int index, out IMMDevice device);
     }
 
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IMMDevice
     {
         [PreserveSig] int Activate(ref Guid iid, int context, IntPtr parameters, [MarshalAs(UnmanagedType.IUnknown)] out object result);
+        void OpenPropertyStore(int access, out IPropertyStore store);
+        void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
     }
+
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPropertyStore
+    {
+        void GetCount(out int count);
+        void GetAt(int index, out PropertyKey key);
+        [PreserveSig] int GetValue(ref PropertyKey key, out PropertyValue value);
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    struct PropertyKey { public Guid Format; public int Id; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct PropertyValue { public short Type, Reserved1, Reserved2, Reserved3; public IntPtr Value, Extra; }
+
+    // What the sound settings of Windows use to change the default device. Not documented, so an
+    // update of Windows may break it.
+    [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")]
+    class PolicyConfig { }
+
+    [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPolicyConfig
+    {
+        void GetMixFormat(); void GetDeviceFormat(); void ResetDeviceFormat(); void SetDeviceFormat();
+        void GetProcessingPeriod(); void SetProcessingPeriod(); void GetShareMode(); void SetShareMode();
+        void GetPropertyValue(); void SetPropertyValue();
+        void SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
+    }
+
+    // A place sound can go to. On is the one it goes to now.
+    public class Output { public string Id, Kind, Name; public bool On; }
 
     [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IAudioEndpointVolume
@@ -60,7 +100,7 @@ namespace Deck
 
     public static class Audio
     {
-        const int Render = 0, Capture = 1, Multimedia = 1, Communications = 2;
+        const int Render = 0, Capture = 1, Console = 0, Multimedia = 1, Communications = 2;
 
         // Opened per call so a change of default device is picked up. Null when there is no device.
         static IAudioEndpointVolume Open(int flow, int role)
@@ -109,6 +149,66 @@ namespace Deck
             // Calls and recorders may use different default microphones: mute both.
             Require(Capture, Communications).SetMute(mute, ref none);
             Require(Capture, Multimedia).SetMute(mute, ref none);
+        }
+
+        [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropertyValue value);
+
+        static object Property(IPropertyStore store, string format, int id)
+        {
+            var key = new PropertyKey { Format = new Guid(format), Id = id };
+            PropertyValue value;
+            if (store.GetValue(ref key, out value) != 0) return null;
+            try { return value.Type == 31 ? Marshal.PtrToStringUni(value.Value) : value.Type == 19 ? (object)(int)value.Value.ToInt64() : null; }
+            finally { PropVariantClear(ref value); }
+        }
+
+        static string DefaultId(int role)
+        {
+            IMMDevice device; string id;
+            if (((IMMDeviceEnumerator)new MMDeviceEnumerator()).GetDefaultAudioEndpoint(Render, role, out device) != 0 || device == null) return null;
+            device.GetId(out id);
+            return id;
+        }
+
+        static readonly Dictionary<string, Output> known = new Dictionary<string, Output>();
+
+        public static List<Output> Outputs()
+        {
+            const int active = 1;
+            var found = new List<Output>();
+            var current = DefaultId(Multimedia);
+            IMMDeviceCollection devices; int count;
+            Marshal.ThrowExceptionForHR(((IMMDeviceEnumerator)new MMDeviceEnumerator()).EnumAudioEndpoints(Render, active, out devices));
+            devices.GetCount(out count);
+            for (int i = 0; i < count; i++)
+            {
+                IMMDevice device; string id; Output output;
+                devices.Item(i, out device);
+                device.GetId(out id);
+                if (!known.TryGetValue(id, out output))
+                {
+                    IPropertyStore store;
+                    device.OpenPropertyStore(0, out store);
+                    int form = (Property(store, "1da5d803-d492-4edd-8c23-e0c0ffee7f0e", 0) as int?) ?? 0;
+                    // A monitor is called "1 - Its name"; for the others the device says more than "Headphones".
+                    string name = form == 9 ? System.Text.RegularExpressions.Regex.Replace(Property(store, "a45c254e-df1c-4efd-8020-67d146a850e0", 2) as string ?? "", @"^\d+ - ", "")
+                        : Property(store, "026e516e-b814-414b-83cd-856d6fef4822", 2) as string;
+                    known[id] = output = new Output { Id = id, Name = name ?? "", Kind = form == 9 ? "monitor" : form == 3 || form == 5 ? "headphones" : "speakers" };
+                }
+                output.On = id == current;
+                found.Add(output);
+            }
+            return found;
+        }
+
+        public static void SetOutput(string id)
+        {
+            // Calls move along, unless they have a device of their own.
+            bool together = DefaultId(Communications) == DefaultId(Multimedia);
+            var policy = (IPolicyConfig)new PolicyConfig();
+            policy.SetDefaultEndpoint(id, Console);
+            policy.SetDefaultEndpoint(id, Multimedia);
+            if (together) policy.SetDefaultEndpoint(id, Communications);
         }
     }
 
@@ -754,6 +854,7 @@ function Invoke-Action($Command) {
         'volume' { [Deck.Audio]::SetVolume([int]$Command.value) }
         'mute'   { Set-Mute $false $Command.value }
         'mic'    { Set-Mute $true $Command.value }
+        'output' { [Deck.Audio]::SetOutput([string]$Command.id) }
         'keys'   { Send-Keys $Command.keys }
         'open'   { Open-App $Command }
         'topic'  { Open-Topic $Command.id }
@@ -804,6 +905,7 @@ while ($true) {
         volume  = if ($volume -ge 0) { $volume } else { $null }
         muted   = Read-Safely { [Deck.Audio]::GetMute($false) }
         mic     = Read-Safely { [Deck.Audio]::GetMute($true) }
+        outputs = @(Read-Safely { [Deck.Audio]::Outputs() | ForEach-Object { @{ id = $_.Id; kind = $_.Kind; name = $_.Name; on = $_.On } } })
         media   = Read-Safely { Get-Media }
         topics  = @(Read-Safely { Get-Topics })
         idle    = $idle

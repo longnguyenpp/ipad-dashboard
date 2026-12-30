@@ -325,7 +325,56 @@ h2 { font-size: 15px; font-weight: 600; }
 
 @media (max-height: 760px) { .topic strong { -webkit-line-clamp: 1; } }
 
+/* What Claude said last, and what it asks. The buttons are on top, clear of the keyboard. */
+.panel.reader { display: flex; flex-direction: column; max-width: 940px; height: 100%; padding: 16px 20px 0; -webkit-user-select: none; user-select: none; }
+.reader-bar { flex: none; display: flex; align-items: center; margin-bottom: 14px; }
+.reader-bar > button { height: 48px; margin-right: 10px; white-space: nowrap; }
+.reader-bar .primary:disabled { opacity: .4; }
+.reader-bar .pager { margin-left: auto; padding: 0; }
+.reader-bar .pager span { min-width: 58px; text-align: center; }
+.panel.reader h2 { flex: none; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#readerNote { flex: none; padding-bottom: 12px; color: var(--muted); font-size: 14px; }
+.reader-body { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--line); }
+.reader-text, .reader-ask { min-width: 0; padding: 16px 0 24px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.reader-text { flex: 1 1 0; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }
+.reader-text > * { margin-bottom: 12px; }
+.reader-text p { white-space: pre-line; }
+.panel .reader-text h3 { margin-top: 20px; color: var(--text); font-size: 19px; font-weight: 700; }
+.panel .reader-text h3:first-child { margin-top: 0; }
+.reader-text .item { position: relative; margin-bottom: 7px; padding-left: 26px; }
+.reader-text .item i { position: absolute; left: 4px; font-style: normal; color: var(--muted); }
+.reader-text .level1 { margin-left: 26px; } .reader-text .level2 { margin-left: 52px; } .reader-text .level3 { margin-left: 78px; }
+.reader-text code, .reader-text pre, .reader-ask code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em; }
+.reader-text code, .reader-ask code { padding: 1px 5px; border-radius: 5px; background: var(--raised); }
+.reader-text pre { padding: 12px 14px; border-radius: 10px; background: var(--raised); line-height: 1.4; white-space: pre-wrap; }
+.reader-text hr { height: 1px; border: 0; background: var(--line); }
+.table-frame { overflow-x: auto; }
+.reader-text table { border-collapse: collapse; font-size: 16px; }
+.reader-text th, .reader-text td { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+/* The answers are on the left, for the left hand. */
+.asking .reader-ask { flex: 1.1 1 0; padding-right: 20px; }
+.asking .reader-text { padding-left: 20px; border-left: 1px solid var(--line); font-size: 16px; }
+.panel .reader-ask h3 { margin-bottom: 10px; color: var(--text); font-size: 18px; font-weight: 700; }
+.reader-ask > div { margin-bottom: 22px; }
+.reader-ask p { margin-bottom: 8px; color: var(--muted); font-size: 14px; }
+.option { display: block; width: 100%; min-height: 56px; margin-bottom: 8px; padding: 10px 16px; border-radius: 14px; background: var(--raised); text-align: left; }
+.option strong, .option small { display: block; }
+.option strong { font-size: 17px; font-weight: 600; }
+.option small { margin-top: 2px; color: var(--muted); font-size: 14px; }
+.option:active { background: var(--pressed); }
+.option[aria-pressed="true"], .output[aria-pressed="true"] { background: #2370cd; color: #fff; }
+.option[aria-pressed="true"] small, .output[aria-pressed="true"] small { color: inherit; }
+
 /* --- Sound --- */
+
+.panel.outputs { max-width: 460px; -webkit-user-select: none; user-select: none; }
+.output { display: flex; align-items: center; width: 100%; min-height: 76px; margin-top: 10px; padding: 10px 18px; border-radius: 16px; background: var(--raised); text-align: left; }
+.output svg { flex: none; width: 30px; height: 30px; margin-right: 16px; }
+.output div { flex: 1; min-width: 0; }
+.output strong, .output small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.output strong { font-size: 18px; font-weight: 600; }
+.output small { color: var(--muted); font-size: 14px; }
+.output span { margin-left: 12px; font-size: 14px; }
 
 .media { grid-area: media; display: flex; align-items: center; padding: 10px 14px; border-radius: 14px; background: var(--surface); }
 .cover { flex: none; height: 48px; max-width: 86px; margin-left: 16px; border-radius: 8px; object-fit: cover; cursor: pointer; }
@@ -441,6 +490,13 @@ h2 { font-size: 15px; font-weight: 600; }
   .mic { margin-left: auto; }
   .top { flex-wrap: wrap; }
   .top > .teams, .top > .teams + .claude { order: 1; flex-basis: 100%; margin: 10px 0 0; }
+  .reader-body { display: block; overflow-y: auto; }
+  .panel.reader { padding: 12px 14px 0; }
+  .reader-bar { flex-wrap: wrap; }
+  .reader-bar > button { padding: 9px 12px; margin-right: 8px; }
+  .reader-bar .pager { flex-basis: 100%; margin-top: 8px; }
+  .asking .reader-ask { padding-right: 0; }
+  .asking .reader-text { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
   .call { flex-basis: 100%; }
   .call .mic { flex: 1; justify-content: center; margin: 0 4px 8px; padding: 0 8px; }
 }

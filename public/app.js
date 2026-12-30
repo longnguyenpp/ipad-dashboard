@@ -30,6 +30,7 @@ const icons = {
   next: 'M5 5l10 7-10 7zM19 5v14',
   sound: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11',
   muted: 'M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6',
+  headphones: 'M4 15v-3a8 8 0 0116 0v3M4 14h3.500v6H4zM16.500 14H20v6h-3.500z',
   camera: 'M3 7h12v10H3zM15 11l6-4v10l-6-4z',
   cameraoff: 'M3 7h12v10H3zM15 11l6-4v10l-6-4zM4 3l16 18',
   leave: 'M3 14.500c5-5 13-5 18 0l-2.500 3-4-1.500v-2.500a9 9 0 00-5 0V16l-4 1.500z',
@@ -345,6 +346,8 @@ function renderDeck(view) {
         return;
       }
       stopAsking();
+      if (button.action === 'claude') openReader();
+      if (button.action === 'output') showOutputs(true);
       key.classList.add('busy');
       act({ do: 'button', id: button.id }).then(ok => {
         key.classList.remove('busy');
@@ -365,21 +368,71 @@ const soundKeys = {
   mute: { on: sample => sample.muted, icon: 'muted', label: 'Đã tắt âm', style: 'off' },
   mic: { on: sample => sample.mic, icon: 'micoff', label: 'Đã tắt mic', style: 'off' },
   playpause: { on: sample => !!(sample.media && sample.media.playing), icon: 'pause', label: 'Tạm dừng', style: 'playing' },
+  output: { on: sample => outputNow(sample) ? true : null },
 };
 
 function renderSoundKeys(sample) {
   document.querySelectorAll('.deck-key[data-sound]').forEach(key => {
     const kind = soundKeys[key.dataset.sound];
     const state = kind.on(sample);
-    const text = state === null ? t('Không đọc được') : state ? t(kind.label) : key.dataset.name;
+    // The output key is never on or off, it shows where the sound goes.
+    const shown = kind === soundKeys.output && state ? outputKinds[outputNow(sample).kind] : kind;
+    const text = state === null ? t('Không đọc được') : state ? t(shown.label) : key.dataset.name;
     if (key.dataset.label === text) return;
     key.dataset.label = text;
-    key.classList.toggle(kind.style, !!state);
-    key.setAttribute('aria-pressed', String(!!state));
-    if (icons[key.dataset.icon]) key.replaceChild(icon(state ? kind.icon : key.dataset.icon), key.firstChild);
+    if (kind.style) {
+      key.classList.toggle(kind.style, !!state);
+      key.setAttribute('aria-pressed', String(!!state));
+    }
+    if (icons[key.dataset.icon]) key.replaceChild(icon(state ? shown.icon : key.dataset.icon), key.firstChild);
     if (!key.classList.contains('ask')) key.querySelector('.name').textContent = text;
   });
 }
+
+// --- Where the sound goes ---------------------------------------------------------------
+
+const outputKinds = {
+  speakers: { icon: 'sound', name: 'Loa', label: 'Đang ra loa' },
+  headphones: { icon: 'headphones', name: 'Tai nghe', label: 'Đang ra tai nghe' },
+  monitor: { icon: 'desktop', name: 'Màn hình', label: 'Đang ra màn hình' },
+};
+const outputNow = sample => (sample.outputs || []).find(output => output.on);
+
+let outputsTimer = null;
+
+function showOutputs(on, ms) {
+  clearTimeout(outputsTimer);
+  $('outputs').hidden = !on;
+  if (!on) return;
+  outputsTimer = setTimeout(() => showOutputs(false), ms || 8000);
+  renderOutputs();
+}
+
+function renderOutputs() {
+  if ($('outputs').hidden) return;
+  const list = $('outputList');
+  const outputs = current.outputs || [];
+  const signature = JSON.stringify(outputs);
+  if (list.dataset.shown === signature) return;
+  list.dataset.shown = signature;
+  list.textContent = '';
+  outputs.forEach(output => {
+    const kind = outputKinds[output.kind];
+    const choice = make('button', 'output');
+    choice.type = 'button';
+    choice.setAttribute('aria-pressed', String(output.on));
+    choice.appendChild(icon(kind.icon));
+    const text = choice.appendChild(make('div'));
+    text.appendChild(make('strong', '', t(kind.name)));
+    text.appendChild(make('small', '', output.name));
+    if (output.on) choice.appendChild(make('span', '', t('Đang dùng')));
+    // Stays a moment, to show that it worked.
+    choice.addEventListener('click', () => { act({ do: 'output', id: output.id }); showOutputs(true, 1500); });
+    list.appendChild(choice);
+  });
+  if (!outputs.length) list.appendChild(make('p', 'empty', t('Không có loa hay tai nghe nào.')));
+}
+$('outputs').addEventListener('click', event => { if (event.target === $('outputs')) showOutputs(false); });
 
 // --- Unread Teams messages ----------------------------------------------------------------
 
@@ -498,7 +551,7 @@ function renderClaude(topics, now) {
 
 $('claude').addEventListener('click', () => {
   const news = claudeNews(current.topics, current.t);
-  if (news.first) openTopic(news.first);
+  if (news.first) openReader(news.first.id);
 });
 
 // Two lines for a name only where they fit.
@@ -513,6 +566,226 @@ document.querySelectorAll('#topicPager button').forEach(button => button.addEven
   topicPage += Number(button.dataset.step);
   renderTopics(current.topics || [], current.t);
 }));
+
+// --- Reading and answering Claude ----------------------------------------------------------
+
+// Claude writes Markdown. Built from text nodes only, so nothing in it can act as HTML.
+function addInline(parent, text) {
+  const pattern = /(`+)([\s\S]+?)\1|\*\*([\s\S]+?)\*\*|\[([^\]]+)\]\([^)\s]*\)|\*(\S(?:[^*]*\S)?)\*/g;
+  let end = 0, match;
+  while ((match = pattern.exec(text))) {
+    parent.appendChild(document.createTextNode(text.slice(end, match.index)));
+    end = pattern.lastIndex;
+    if (match[2] !== undefined) parent.appendChild(make('code', '', match[2].trim()));
+    else addInline(match[4] !== undefined ? parent : parent.appendChild(make(match[3] !== undefined ? 'strong' : 'em')), match[3] || match[4] || match[5]);
+  }
+  parent.appendChild(document.createTextNode(text.slice(end)));
+}
+
+function addMarkdown(root, text) {
+  const lines = text.replace(/\r/g, '').split('\n');
+  const add = (tag, className, content) => { const element = root.appendChild(make(tag, className)); addInline(element, content); return element; };
+  const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+  let paragraph = [];
+  const flush = () => { if (paragraph.length) add('p', '', paragraph.join('\n')); paragraph = []; };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const fence = /^\s*(```+|~~~+)/.exec(line);
+    const heading = /^#{1,6}\s+(.*)/.exec(line);
+    const item = /^(\s*)([-*+]|\d+[.)])\s+(.*)/.exec(line);
+    if (fence) {
+      flush();
+      const code = [];
+      while (++i < lines.length && !lines[i].trim().startsWith(fence[1])) code.push(lines[i]);
+      root.appendChild(make('pre', '', code.join('\n')));
+    } else if (/^\s*\|/.test(line) && /^\s*\|?[\s:|-]*-[\s:|-]*$/.test(lines[i + 1] || '')) {
+      flush();
+      const table = root.appendChild(make('div', 'table-frame')).appendChild(make('table'));
+      const row = (content, tag) => { const element = table.appendChild(make('tr')); cells(content).forEach(cell => addInline(element.appendChild(make(tag)), cell)); };
+      row(line, 'th');
+      for (i++; /^\s*\|/.test(lines[i + 1] || ''); i++) row(lines[i + 1], 'td');
+    } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); root.appendChild(make('hr')); }
+    else if (heading) { flush(); add('h3', '', heading[1]); }
+    else if (item) {
+      flush();
+      const element = add('div', 'item level' + Math.min(3, Math.floor(item[1].replace(/\t/g, '  ').length / 2)), item[3]);
+      element.insertBefore(make('i', '', /\d/.test(item[2]) ? item[2] : '•'), element.firstChild);
+    } else if (!line.trim()) flush();
+    else paragraph.push(line.trim().replace(/^>\s?/, ''));
+  }
+  flush();
+}
+
+const READER_MS = 2 * 60000;   // Closes this long after the last touch.
+let reader = null;             // { ids, id, auto, at, reply, question, picked }
+const announced = new Set();   // What has already come up by itself.
+
+const readerTopic = () => reader && current.topics.find(topic => topic.id === reader.id);
+const isFinished = topic => topic.fresh && topic.status !== 'waiting';
+
+// Without an id: what most likely matters. Questions first, then news, then what was said last.
+function openReader(id, auto) {
+  const rank = topic => topic.asking ? 0 : topic.status === 'waiting' ? 1 : topic.fresh ? 2 : topic.done ? 4 : 3;
+  const topics = (current && current.topics || []).slice().sort((a, b) => rank(a) - rank(b) || b.since - a.since);
+  if (!topics.length) { toast('Không có phiên Claude nào đang mở.'); return; }
+  reader = { ids: topics.map(topic => topic.id), auto: !!auto, at: Date.now() };
+  $('reader').hidden = false;
+  readTopic(id || topics[0].id);
+}
+
+function readTopic(id) {
+  Object.assign(reader, { id, reply: null, question: null, picked: [], shown: null });
+  $('readerText').textContent = $('readerAsk').textContent = '';
+  renderReader();
+  loadReply();
+}
+
+function loadReply() {
+  const id = reader.id;
+  fetch('/api/reply?id=' + id, { credentials: 'same-origin' }).then(response => response.json()).then(result => {
+    if (!reader || reader.id !== id) return;
+    if (result.locked) { closeReader(); toast('Máy tính đang khóa.'); return; }
+    reader.reply = result.reply;
+    const question = result.question || null;
+    if ((question && question.id) !== (reader.question && reader.question.id)) {
+      reader.question = question;
+      reader.picked = question ? question.items.map(() => []) : [];
+      renderQuestion();
+    }
+    const text = result.reply ? result.reply.text : t(result.error ? 'Không thực hiện được.' : 'Claude chưa nói gì trong phiên này.');
+    if (text !== reader.shown) {
+      reader.shown = text;
+      $('readerText').textContent = '';
+      addMarkdown($('readerText'), text);
+      $('readerText').scrollTop = 0;
+    }
+    renderReader();
+  }).catch(() => { });  // Tried again with the next sample.
+}
+
+function renderReader() {
+  const topic = readerTopic();
+  if (!topic) { closeReader(); return; }
+  const { reply, question } = reader;
+  const time = elapsed(current.t - topic.since);
+  const status = topic.status === 'busy' ? t('Đang chạy {0}', time) : topic.status === 'waiting' ? t('Đang chờ bạn {0}', time) : t('Đã dừng {0} trước', time);
+  $('readerTitle').textContent = topic.name || t('(chưa có tên)');
+  $('readerNote').textContent = [topic.folder, status, reply && reply.at && t('Claude nói lúc {0}', new Date(reply.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false })),
+    topic.status === 'waiting' && reader.shown !== null && !question && '⚠ ' + t('Trả lời trên máy tính')].filter(Boolean).join(' · ');
+  $('readerOpen').hidden = !topic.vscode;
+  const ids = reader.ids.filter(id => current.topics.some(one => one.id === id));
+  const place = ids.indexOf(reader.id);
+  $('readerPager').hidden = ids.length < 2;
+  $('readerPage').textContent = place + 1 + ' / ' + ids.length;
+  document.querySelectorAll('#readerPager button').forEach(button => { button.disabled = !ids[place + Number(button.dataset.step)]; });
+  $('readerSend').hidden = !question;
+  $('readerSend').disabled = !question || reader.sending || reader.picked.some(picked => !picked.length);
+  $('readerAsk').hidden = !question;
+  document.querySelector('.reader').classList.toggle('asking', !!question);
+}
+
+function renderQuestion() {
+  const root = $('readerAsk');
+  root.textContent = '';
+  if (!reader.question) return;
+  reader.question.items.forEach((item, index) => {
+    const group = root.appendChild(make('div'));
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', item.text);
+    addInline(group.appendChild(make('h3')), item.text);
+    if (item.multiple) group.appendChild(make('p', '', t('Chọn được nhiều câu')));
+    const options = item.options.map((option, number) => {
+      const choice = group.appendChild(make('button', 'option'));
+      choice.type = 'button';
+      choice.setAttribute('aria-pressed', 'false');
+      choice.appendChild(make('strong', '', option.label));
+      if (option.description) choice.appendChild(make('small', '', option.description));
+      choice.addEventListener('click', () => {
+        const picked = reader.picked[index];
+        reader.picked[index] = picked.includes(number) ? picked.filter(other => other !== number) : item.multiple ? picked.concat(number) : [number];
+        options.forEach((other, place) => other.setAttribute('aria-pressed', String(reader.picked[index].includes(place))));
+        renderReader();
+      });
+      return choice;
+    });
+  });
+  root.appendChild(make('p', '', t('Muốn gõ câu trả lời khác thì trả lời trên máy tính.')));
+  root.scrollTop = 0;
+}
+
+function closeReader() {
+  reader = null;
+  $('reader').hidden = true;
+}
+
+// Closed by hand: a finished session has been seen, a question still waits.
+function doneReading() {
+  const topic = readerTopic();
+  if (topic && isFinished(topic)) markSeen(topic);
+  closeReader();
+}
+
+function markSeen(topic) {
+  topic.fresh = false;
+  renderTopics(current.topics, current.t);
+  renderClaude(current.topics, current.t);
+  act({ do: 'seen', id: topic.id });
+}
+
+function sendAnswer() {
+  const { id, question, picked } = reader;
+  reader.sending = true;
+  renderReader();
+  act({ do: 'answer', id, question: question.id, choices: picked }).then(ok => {
+    if (!reader || reader.id !== id) return;
+    reader.sending = false;
+    if (!ok) { loadReply(); return; }
+    closeReader();
+    toast('Đã gửi cho Claude.', true);
+  });
+}
+
+// With every sample: keeps an open reader up to date, or opens it for what has just come up.
+function followClaude() {
+  const now = Date.now();
+  if (reader) {
+    const topic = readerTopic();
+    // Opened by itself and never touched: goes once the PC has dealt with it.
+    const settled = reader.auto && touchedAt < reader.at && !(topic && topic.fresh);
+    if (!topic || current.locked || settled || now - Math.max(reader.at, touchedAt) > READER_MS) closeReader();
+    else { renderReader(); loadReply(); }
+    return;
+  }
+  const due = current.topics.filter(topic => topic.fresh && !announced.has(topic.asking || topic.id + topic.since)
+    && (topic.asking || (isFinished(topic) && current.t - topic.since < 60000)));
+  if (!due.length || look.read !== 'show' || !keepAwake || editing || current.locked || now - touchedAt < 3000) return;
+  if (!$('rest').hidden || [...document.querySelectorAll('.overlay')].some(overlay => !overlay.hidden)) return;
+  due.forEach(topic => announced.add(topic.asking || topic.id + topic.since));
+  openReader((due.find(topic => topic.asking) || due[0]).id, true);
+}
+
+// A finger already on its way to a button must not answer or close what has just come up.
+$('reader').addEventListener('click', event => {
+  if (reader && reader.auto && Date.now() - reader.at < 800) { event.stopPropagation(); event.preventDefault(); }
+}, true);
+$('reader').addEventListener('click', event => { if (event.target === $('reader')) doneReading(); });
+$('closeReader').addEventListener('click', doneReading);
+$('readerSend').addEventListener('click', sendAnswer);
+$('readerOpen').addEventListener('click', () => {
+  const topic = readerTopic();
+  closeReader();
+  // Opening what is already in front would send it to the other screen.
+  if (topic.front && topic.main) markSeen(topic); else openTopic(topic);
+});
+document.querySelectorAll('#readerPager button').forEach(button => {
+  button.appendChild(icon(button.dataset.icon));
+  button.addEventListener('click', () => {
+    const topic = readerTopic();
+    if (topic && isFinished(topic)) markSeen(topic);
+    const ids = reader.ids.filter(id => current.topics.some(one => one.id === id));
+    readTopic(ids[ids.indexOf(reader.id) + Number(button.dataset.step)]);
+  });
+});
 
 // --- Claude plan usage ------------------------------------------------------------------
 
@@ -804,8 +1077,10 @@ function receive(sample) {
   renderUsage(sample.usage, sample.t);
   renderTopics(sample.topics || [], sample.t);
   renderClaude(sample.topics || [], sample.t);
+  followClaude();
   renderWeather();
   renderSound(sample);
+  renderOutputs();
   const battery = sample.battery;
   $('battery').textContent = battery ? (battery.percent <= 20 && !battery.plugged ? '⚠ ' : '') + t('Pin {0}%', battery.percent) + (battery.plugged ? ', ' + t('đang cắm sạc') : '') : '';
   showLink();
@@ -921,6 +1196,7 @@ document.addEventListener('visibilitychange', stayAwake);
 const lookChoices = {
   theme: [['dark', 'Tối'], ['light', 'Sáng'], ['glass', 'Kính'], ['darkglass', 'Kính tối'], ['auto', 'Theo thiết bị']],
   language: [['vi', 'Tiếng Việt'], ['en', 'English']],
+  read: [['show', 'Tự hiện lời Claude'], ['bar', 'Chỉ báo ở đầu trang']],
 };
 
 Object.keys(lookChoices).forEach(kind => lookChoices[kind].forEach(([value, name]) => {
@@ -1008,7 +1284,7 @@ $('pair').addEventListener('submit', event => {
 });
 $('openConnect').addEventListener('click', () => { $('connect').hidden = false; });
 $('closeConnect').addEventListener('click', () => { $('connect').hidden = true; });
-document.addEventListener('keydown', event => { if (event.key === 'Escape') { $('connect').hidden = $('look').hidden = true; showHours(false); } });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') { $('connect').hidden = $('look').hidden = true; showHours(false); showOutputs(false); closeReader(); } });
 $('quit').addEventListener('click', () => {
   post('/api/quit', {}).then(() => {
     if (events) events.close();

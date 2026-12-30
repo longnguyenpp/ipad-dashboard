@@ -123,6 +123,8 @@
     <div id="theme" class="choices ranges large" role="group" aria-labelledby="themeTitle"></div>
     <h3 id="languageTitle">Ngôn ngữ</h3>
     <div id="language" class="choices ranges large" role="group" aria-labelledby="languageTitle"></div>
+    <h3 id="readTitle">Khi Claude xong hoặc hỏi</h3>
+    <div id="read" class="choices ranges large" role="group" aria-labelledby="readTitle"></div>
     <p class="hint">Chỉ áp dụng cho thiết bị này.</p>
     <button type="button" class="primary" id="closeLook">Đóng</button>
   </div>
@@ -136,6 +138,34 @@
     <h3>Khả năng mưa</h3>
     <div id="hoursRain" class="hour-row"></div>
     <p class="hint">Chạm để đóng</p>
+  </div>
+</div>
+
+<div id="reader" class="overlay" hidden>
+  <div class="panel reader" role="dialog" aria-modal="true" aria-labelledby="readerTitle">
+    <div class="reader-bar">
+      <button type="button" class="ghost" id="closeReader">Đóng</button>
+      <button type="button" class="ghost" id="readerOpen">Mở trong VS Code</button>
+      <button type="button" class="primary" id="readerSend" hidden>Gửi trả lời</button>
+      <div id="readerPager" class="pager">
+        <button type="button" data-icon="left" data-step="-1" aria-label="Phiên trước"></button>
+        <span id="readerPage"></span>
+        <button type="button" data-icon="right" data-step="1" aria-label="Phiên sau"></button>
+      </div>
+    </div>
+    <h2 id="readerTitle"></h2>
+    <p id="readerNote"></p>
+    <div class="reader-body">
+      <div id="readerAsk" class="reader-ask" hidden></div>
+      <div id="readerText" class="reader-text"></div>
+    </div>
+  </div>
+</div>
+
+<div id="outputs" class="overlay" hidden>
+  <div class="panel outputs" role="dialog" aria-modal="true" aria-labelledby="outputsTitle">
+    <h2 id="outputsTitle">Phát tiếng ra</h2>
+    <div id="outputList"></div>
   </div>
 </div>
 

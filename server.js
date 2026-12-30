@@ -3,7 +3,8 @@
 //
 // Trust model: this PC (loopback) is trusted; every other device has to enter the PIN
 // once and then holds a random cookie. Clients can only trigger buttons that exist in
-// config.json, they never send commands of their own.
+// config.json and pick among the answers Claude offers, they never send commands or texts of
+// their own.
 
 const http = require('http');
 const fs = require('fs');
@@ -34,6 +35,7 @@ let state = {};
 try { state = JSON.parse(fs.readFileSync(file('state.json'), 'utf8')); } catch { }
 if (!/^\d{6}$/.test(state.pin)) state.pin = String(crypto.randomInt(1000000)).padStart(6, '0');
 if (!Array.isArray(state.devices)) state.devices = [];
+if (!Array.isArray(state.outputs)) state.outputs = [];
 const saveState = () => fs.writeFileSync(file('state.json'), JSON.stringify(state, null, 2));
 saveState();
 
@@ -46,9 +48,9 @@ function toCommand(button) {
   if (!button || typeof button.label !== 'string' || !button.label.trim()) throw new Error('mỗi nút cần có "label"');
   if (typeof button.keys === 'string') return { do: 'keys', keys: button.keys };
   if (typeof button.open === 'string') return { do: 'open', target: button.open, args: button.args, process: button.process, tab: button.tab };
-  if (['lock', 'mute', 'mic'].includes(button.action)) return { do: button.action };
+  if (['lock', 'mute', 'mic', 'output', 'claude'].includes(button.action)) return { do: button.action };
   if (button.action === 'playpause') return { do: 'keys', keys: 'playpause' };
-  throw new Error(`nút "${button.label}" cần có "open", "keys" hoặc "action" (lock, mute, mic, playpause)`);
+  throw new Error(`nút "${button.label}" cần có "open", "keys" hoặc "action" (lock, mute, mic, playpause, output, claude)`);
 }
 
 function loadConfig() {
@@ -183,6 +185,126 @@ function markTopics(topics, idle) {
     else if (kind !== was && (was || kind === 'waiting')) news.add(topic.id);
     topic.fresh = news.has(topic.id);
   }
+}
+
+// --- What Claude says ------------------------------------------------------------------
+// Claude Code writes each conversation to a file, a line per entry, in an internal format. Only
+// the last thing Claude said is read, when a page asks for it.
+
+const conversations = path.join(os.homedir(), '.claude', 'projects');
+const replies = new Map();  // session id -> { name, size, reply }
+
+function findReply(lines) {
+  const parts = [];
+  let message = null;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i].includes('"type":"assistant"')) continue;
+    let entry;
+    try { entry = JSON.parse(lines[i]); } catch { continue; }  // Cut off, or being written.
+    if (entry.type !== 'assistant' || entry.isSidechain || !entry.message || !Array.isArray(entry.message.content)) continue;
+    if (message && entry.message.id !== message.id) break;
+    const text = entry.message.content.filter(part => part.type === 'text').map(part => part.text).join('\n').trim();
+    if (!text || text === 'No response requested.') continue;
+    message = { id: entry.message.id, at: Date.parse(entry.timestamp) || null };
+    parts.unshift(text);
+  }
+  return message && { text: parts.join('\n\n'), at: message.at };
+}
+
+function lastReply(id) {
+  const known = replies.get(id) || { size: -1, reply: null };
+  if (!known.name) {
+    known.name = fs.readdirSync(conversations).map(folder => path.join(conversations, folder, `${id}.jsonl`)).find(name => fs.existsSync(name));
+    if (!known.name) return null;  // Nothing said yet.
+    replies.set(id, known);
+  }
+  const handle = fs.openSync(known.name, 'r');
+  try {
+    const { size } = fs.fstatSync(handle);
+    if (size === known.size) return known.reply;
+    // The files grow to a hundred megabytes, and what was said last is usually close to the end.
+    for (let length = 1 << 18; ; length *= 4) {
+      const from = Math.max(0, size - length);
+      const end = Buffer.alloc(size - from);
+      const read = fs.readSync(handle, end, 0, end.length, from);
+      const reply = findReply(end.toString('utf8', 0, read).split('\n'));
+      if (reply) known.reply = reply;
+      if (reply || !from || length > 1 << 24) break;
+    }
+    known.size = size;
+    return known.reply;
+  } finally { fs.closeSync(handle); }
+}
+
+// --- What Claude asks ----------------------------------------------------------------------
+// A hook in Claude Code sends each question here and waits, while VS Code shows it as usual.
+// Whichever is answered first counts. An empty answer leaves the question to VS Code.
+
+const questions = new Map();  // session id -> { id, at, input, res, beat }
+
+function ask({ session_id: session, tool_name: tool, tool_input: input }, res) {
+  const list = tool === 'AskUserQuestion' && input && input.questions;
+  const valid = typeof session === 'string' && Array.isArray(list) && list.length && list.every(one => one && typeof one.question === 'string'
+    && Array.isArray(one.options) && one.options.length && one.options.every(option => option && typeof option.label === 'string'));
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  if (!valid) return res.end('{}');
+  settle(session);
+  // JSON may start with spaces, and they keep a long wait from timing out.
+  res.write(' ');
+  const beat = setInterval(() => res.write(' '), 30000);
+  const question = { id: crypto.randomBytes(6).toString('hex'), at: Date.now(), input, res, beat };
+  questions.set(session, question);
+  res.on('close', () => { clearInterval(beat); if (questions.get(session) === question) questions.delete(session); });
+}
+
+function settle(session, result = {}) {
+  const question = questions.get(session);
+  if (!question) return;
+  questions.delete(session);
+  clearInterval(question.beat);
+  question.res.end(JSON.stringify(result));
+}
+
+// Claude Code does not tell when a question was answered in VS Code, but the session stops waiting.
+function markQuestions(topics) {
+  for (const [session, { at }] of questions) {
+    const topic = topics.find(one => one.id === session);
+    if (Date.now() - at > 6000 && (!topic || topic.status !== 'waiting' || topic.since > at + 5000)) settle(session);
+  }
+  for (const topic of topics) if (questions.has(topic.id)) topic.asking = questions.get(topic.id).id;
+}
+
+const questionView = question => question ? { id: question.id, items: question.input.questions.map(one => ({ text: one.question, multiple: !!one.multiSelect,
+  options: one.options.map(option => ({ label: option.label, description: String(option.description || '') })) })) } : null;
+
+function answer({ id, question, choices }) {
+  const open = questions.get(id);
+  if (latest && latest.locked) return { ok: false, error: 'Máy tính đang khóa.' };
+  if (!open || open.id !== question) return { ok: false, error: 'Câu hỏi này không còn chờ trả lời.' };
+  const picked = open.input.questions.map((one, index) => one.options.filter((option, number) => Array.isArray(choices[index]) && choices[index].includes(number)));
+  if (picked.some((options, index) => !options.length || (options.length > 1 && !open.input.questions[index].multiSelect))) return { ok: false, error: 'Chọn đủ câu trả lời rồi gửi nhé.' };
+  const answers = Object.fromEntries(open.input.questions.map((one, index) => [one.question, picked[index].map(option => option.label).join(', ')]));
+  settle(id, { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow', updatedInput: { ...open.input, answers } } } });
+  return { ok: true };
+}
+
+// --- Where the sound goes ------------------------------------------------------------------
+// Pressing the button goes back to the output used before, as Alt+Tab does with windows.
+
+function markOutputs(outputs) {
+  const current = outputs.find(output => output.on);
+  if (!current || current.id === state.outputs[0]) return;
+  state.outputs = [current.id, ...state.outputs.slice(0, 1)];
+  saveState();
+}
+
+function switchOutput(id) {
+  const outputs = latest ? latest.outputs : [];
+  const target = id ? outputs.find(output => output.id === id)
+    : outputs.find(output => output.id === state.outputs[1]) || (outputs.length === 2 && outputs.find(output => !output.on));
+  if (!target && id) return { ok: false, error: 'Loa hoặc tai nghe này không còn nối với máy.' };
+  if (!target || target.on) return { ok: true };  // The page lets the user choose.
+  return send({ do: 'output', id: target.id });
 }
 
 // --- Teams meetings ----------------------------------------------------------------------
@@ -367,7 +489,7 @@ const statKey = button => JSON.stringify([button.action || button.keys || button
 
 const otherControls = {
   'media:previous': 'Thanh nhạc: bài trước', 'media:playpause': 'Thanh nhạc: phát / dừng', 'media:next': 'Thanh nhạc: bài sau', source: 'Thanh nhạc: mở nơi đang phát',
-  mute: 'Thanh nhạc: tắt / bật tiếng', mic: 'Thanh nhạc: tắt / bật mic', topic: 'Phiên Claude', teams: 'Dòng báo Teams', usage: 'Cập nhật mức dùng Claude', meeting: 'Nút họp Teams',
+  mute: 'Thanh nhạc: tắt / bật tiếng', mic: 'Thanh nhạc: tắt / bật mic', topic: 'Phiên Claude', teams: 'Dòng báo Teams', usage: 'Cập nhật mức dùng Claude', meeting: 'Nút họp Teams', answer: 'Trả lời Claude trên iPad',
 };
 
 function countPress(body) {
@@ -508,6 +630,9 @@ function onSample(sample) {
   delete sample.type;
   sample.topics = (sample.topics || []).filter(topic => topic.pid !== usagePid);
   markTopics(sample.topics, sample.idle);
+  markQuestions(sample.topics);
+  sample.outputs = sample.outputs || [];
+  markOutputs(sample.outputs);
   connectTeams(sample.teamsOn);
   latest = { ...sample, t: Date.now(), teams: readTeams(sample.teamsOn), away: isAway(sample), cpu: readCpu(), mem: { used: total - os.freemem(), total }, disks: readDisks(), usage: readUsage() };
   const last = history[history.length - 1];
@@ -588,6 +713,8 @@ function requested(body) {
     case 'teams': return { do: 'open', target: `shell:AppsFolder\\${teamsApp}`, process: 'ms-teams' };
     case 'topic': case 'seen': return typeof body.id === 'string' ? { do: body.do, id: body.id } : null;
     case 'usage': case 'source': return { do: body.do };
+    case 'output': return typeof body.id === 'string' ? { do: 'output', id: body.id } : null;
+    case 'answer': return typeof body.id === 'string' && Array.isArray(body.choices) ? { do: 'answer', id: body.id, question: body.question, choices: body.choices } : null;
     case 'meeting': return Object.hasOwn(meetingActions, body.value) ? { do: 'meeting', value: body.value } : null;
   }
   return null;
@@ -607,7 +734,9 @@ function run(command) {
   if (command.do === 'usage') return refreshUsage();
   if (command.do === 'meeting') return controlMeeting(command.value);
   if (command.do === 'topic' || command.do === 'seen') news.delete(command.id);
-  if (command.do === 'seen') return { ok: true };
+  if (command.do === 'seen' || command.do === 'claude') return { ok: true };
+  if (command.do === 'answer') return answer(command);
+  if (command.do === 'output') return switchOutput(command.id);
   if (command.do === 'source') return send(command).then(result => result.ok && !result.data ? { ok: false, error: 'Không tìm thấy nơi đang phát.' } : result);
   return send(command);
 }
@@ -694,6 +823,14 @@ async function handle(req, res) {
     res.writeHead(200, { 'Content-Type': imageType(image) });
     return res.end(image);
   }
+  if (req.method === 'GET' && url === '/api/reply') {
+    if (!allowed) return json(401, { error: 'Unpaired' });
+    const id = new URL(req.url, 'http://localhost').searchParams.get('id');
+    if (!latest || !latest.topics.some(topic => topic.id === id)) return json(404, { error: 'No such session' });
+    // The iPad stays on the desk when the PC is locked.
+    if (latest.locked) return json(200, { locked: true });
+    return json(200, { reply: lastReply(id), question: questionView(questions.get(id)) });
+  }
   if (req.method === 'GET' && local && url === '/api/config') {
     try {
       const text = configText();
@@ -730,6 +867,7 @@ async function handle(req, res) {
     if (!result.ok) log(`${body.do} failed: ${result.error}`);
     return json(200, { ok: result.ok, error: result.error, usage: result.usage });
   }
+  if (url === '/api/question' && local) return ask(body, res);
   if (url === '/api/config' && local) {
     try { saveButtons(body); } catch (error) { return json(200, { ok: false, error: error.message }); }
     log('buttons saved from the page');

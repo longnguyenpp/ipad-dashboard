@@ -3,13 +3,13 @@
 // requests from any other device. Works on a draft, nothing changes until it is saved.
 
 (() => {
-  const kinds = { app: 'Mở app', web: 'Mở trang web', path: 'Mở thư mục, file', keys: 'Bấm phím tắt', mute: 'Tắt / bật âm', mic: 'Tắt / bật mic', playpause: 'Phát / dừng nhạc', lock: 'Khóa máy' };
-  const kindIcons = { mute: 'sound', mic: 'mic', playpause: 'play', lock: 'lock' };
+  const kinds = { app: 'Mở app', web: 'Mở trang web', path: 'Mở thư mục, file', keys: 'Bấm phím tắt', mute: 'Tắt / bật âm', mic: 'Tắt / bật mic', playpause: 'Phát / dừng nhạc', output: 'Đổi loa / tai nghe', claude: 'Đọc lời Claude', lock: 'Khóa máy' };
+  const kindIcons = { mute: 'sound', mic: 'mic', playpause: 'play', output: 'headphones', claude: 'chat', lock: 'lock' };
   const logoKinds = ['app', 'web', 'path'];
   const kindFields = ['open', 'args', 'process', 'tab', 'keys', 'action'];
   const colors = { blue: 'Xanh dương', aqua: 'Xanh ngọc', violet: 'Tím', green: 'Xanh lá', yellow: 'Vàng', orange: 'Cam', red: 'Đỏ', magenta: 'Hồng' };
   const iconChoices = ['app', 'code', 'terminal', 'globe', 'chat', 'mail', 'folder', 'board', 'clipboard', 'crop', 'desktop', 'windows', 'left', 'right',
-    'play', 'video', 'record', 'sound', 'mic', 'gauge', 'settings', 'lock', 'zalo', 'facebook', 'sun'];
+    'play', 'video', 'record', 'sound', 'headphones', 'mic', 'gauge', 'settings', 'lock', 'zalo', 'facebook', 'sun'];
   const modifiers = { ctrl: 'Ctrl', shift: 'Shift', alt: 'Alt', win: 'Win' };
   const keyNames = {
     enter: 'Enter', tab: 'Tab', esc: 'Esc', space: 'Dấu cách', backspace: 'Backspace', delete: 'Delete', insert: 'Insert', home: 'Home', end: 'End',
@@ -43,7 +43,7 @@
     kindFields.forEach(name => delete button[name]);
     if (button.icon === 'logo' && !logoKinds.includes(kind)) button.icon = 'app';
     if (button.icon === 'app' || Object.values(kindIcons).includes(button.icon)) button.icon = kindIcons[kind] || 'app';
-    Object.assign(button, memory[kind] || { app: { open: appPrefix }, web: { open: 'https://' }, path: { open: '' }, keys: { keys: '' }, mute: { action: 'mute' }, mic: { action: 'mic' }, playpause: { action: 'playpause' }, lock: { action: 'lock', confirm: true } }[kind]);
+    Object.assign(button, memory[kind] || { app: { open: appPrefix }, web: { open: 'https://' }, path: { open: '' }, keys: { keys: '' }, mute: { action: 'mute' }, mic: { action: 'mic' }, playpause: { action: 'playpause' }, output: { action: 'output' }, claude: { action: 'claude' }, lock: { action: 'lock', confirm: true } }[kind]);
   }
 
   function useLogo(button) {
@@ -259,6 +259,8 @@
     mute: () => [note('Nút chuyển đỏ khi đang tắt âm.')],
     mic: () => [note('Nút chuyển đỏ khi đang tắt mic.')],
     playpause: () => [note('Nút hiện đang phát hay đang dừng.')],
+    output: () => [note('Bấm là quay về loa hoặc tai nghe vừa dùng trước đó, rồi hiện danh sách để chọn.')],
+    claude: () => [note('Hiện đoạn Claude vừa nói, và câu Claude đang hỏi để trả lời.')],
     lock: () => [],
   };
 
