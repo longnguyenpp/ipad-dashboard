@@ -45,14 +45,14 @@
 
   <section id="editor" class="editor" aria-label="Chỉnh nút" hidden></section>
 
-  <section id="weather" class="weather" aria-label="Thời tiết" hidden>
+  <button type="button" id="weather" class="weather" hidden>
     <div class="now">
       <span id="weatherIcon"></span>
       <strong id="temperature"></strong>
       <div><span id="sky"></span><small id="place"></small><small id="weatherNote"></small></div>
     </div>
     <div id="forecast" class="forecast"></div>
-  </section>
+  </button>
 
   <section class="topics" aria-label="Claude">
     <h2>Claude <span id="topicSummary"></span></h2>
@@ -125,6 +125,17 @@
     <div id="language" class="choices ranges large" role="group" aria-labelledby="languageTitle"></div>
     <p class="hint">Chỉ áp dụng cho thiết bị này.</p>
     <button type="button" class="primary" id="closeLook">Đóng</button>
+  </div>
+</div>
+
+<div id="hours" class="overlay" hidden>
+  <div class="panel hours" role="dialog" aria-modal="true" aria-labelledby="hoursTitle">
+    <h2 id="hoursTitle">Thời tiết từng giờ</h2>
+    <p id="hoursNote"></p>
+    <div id="hoursSky" class="hour-row"></div>
+    <h3>Khả năng mưa</h3>
+    <div id="hoursRain" class="hour-row"></div>
+    <p class="hint">Chạm để đóng</p>
   </div>
 </div>
 

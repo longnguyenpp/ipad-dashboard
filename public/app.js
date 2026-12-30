@@ -584,16 +584,65 @@ const skyName = (code, day) => t(sky(code, day)[1]);
 
 let weather = null;
 
+const comingHours = now => weather.hours.filter(hour => hour.at + 3600000 > now).slice(0, 12);
+const rainLikely = hour => hour.rain >= 50;
+
+// When it starts or stops raining within the next twelve hours, or nothing.
+function rainNews(now) {
+  const hours = comingHours(now);
+  if (now - weather.at > 3600000 || !hours.length) return '';
+  if (['rain', 'storm'].includes(sky(weather.code, true)[0])) {
+    const dry = hours.slice(1).find(hour => !rainLikely(hour));
+    return dry ? t('Tạnh khoảng\u00a0{0}', dry.time) : t('Còn mưa nhiều giờ nữa');
+  }
+  const wet = hours.find(rainLikely);
+  return !wet ? '' : wet === hours[0] ? t('Sắp mưa') : t('Mưa từ khoảng\u00a0{0}', wet.time);
+}
+
+const feelsLike = () => t('Cảm giác {0}° · Ẩm\u00a0{1}%', decimal(weather.feels, 0), weather.humidity);
+
+function renderHours() {
+  if ($('hours').hidden) return;
+  const now = Date.now();
+  const age = now - weather.at;
+  $('hoursNote').textContent = weather.place + ' · ' + (age > 3600000 ? t('Số liệu {0} trước', elapsed(age))
+    : (rainNews(now) || t('Ít khả năng mưa trong 12 giờ tới')) + ' · ' + feelsLike());
+  $('hoursSky').textContent = $('hoursRain').textContent = '';
+  comingHours(now).forEach(hour => {
+    const top = $('hoursSky').appendChild(make('div'));
+    top.appendChild(make('small', '', hour.time));
+    top.appendChild(icon(sky(hour.code, hour.day)[0]));
+    top.appendChild(make('strong', '', decimal(hour.temperature, 0) + '°'));
+    const rain = $('hoursRain').appendChild(make('div', rainLikely(hour) ? 'likely' : ''));
+    rain.appendChild(make('div', 'hour-bar')).appendChild(make('i')).style.height = (hour.rain || 0) + '%';
+    rain.appendChild(make('small', '', isNumber(hour.rain) ? hour.rain + '%' : '–'));
+  });
+}
+
+let hoursTimer = null;
+
+function showHours(on) {
+  clearTimeout(hoursTimer);
+  $('hours').hidden = !on;
+  if (!on) return;
+  hoursTimer = setTimeout(() => showHours(false), 30000);
+  renderHours();
+}
+$('weather').addEventListener('click', () => showHours(true));
+$('hours').addEventListener('click', () => showHours(false));
+
 function renderWeather() {
   $('weather').hidden = !weather;
-  if (!weather) return;
+  if (!weather) { showHours(false); return; }
+  renderHours();
   const age = Date.now() - weather.at;
   setIcon($('weatherIcon'), sky(weather.code, weather.day)[0], '');
   $('temperature').textContent = decimal(weather.temperature, 0) + '°C';
   $('sky').textContent = skyName(weather.code, weather.day);
   $('place').textContent = weather.place;
-  $('weatherNote').textContent = age > 3600000 ? t('Số liệu {0} trước', elapsed(age))
-    : t('Cảm giác {0}° · Ẩm\u00a0{1}%', decimal(weather.feels, 0), weather.humidity);
+  const rain = rainNews(Date.now());
+  $('weatherNote').className = rain ? 'rain' : '';
+  $('weatherNote').textContent = rain || (age > 3600000 ? t('Số liệu {0} trước', elapsed(age)) : feelsLike());
   const forecast = $('forecast');
   forecast.textContent = '';
   weather.days.forEach((day, index) => {
@@ -830,7 +879,7 @@ function renderRest() {
   $('restClaude').className = 'rest-teams' + (news.waiting ? '' : ' finished') + (news.isNew ? ' new' : '');
   $('restClaude').textContent = news.title + ': ' + news.names;
 
-  if (weather) setIcon($('restWeather'), sky(weather.code, weather.day)[0], decimal(weather.temperature, 0) + '°C · ' + skyName(weather.code, weather.day));
+  if (weather) setIcon($('restWeather'), sky(weather.code, weather.day)[0], [decimal(weather.temperature, 0) + '°C', skyName(weather.code, weather.day), rainNews(now)].filter(Boolean).join(' · '));
   const topics = current && current.topics ? current.topics.filter(topic => !topic.done) : [];
   const running = topics.filter(topic => topic.status === 'busy').length;
   const waiting = topics.filter(topic => topic.status === 'waiting').length;
@@ -959,7 +1008,7 @@ $('pair').addEventListener('submit', event => {
 });
 $('openConnect').addEventListener('click', () => { $('connect').hidden = false; });
 $('closeConnect').addEventListener('click', () => { $('connect').hidden = true; });
-document.addEventListener('keydown', event => { if (event.key === 'Escape') $('connect').hidden = $('look').hidden = true; });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') { $('connect').hidden = $('look').hidden = true; showHours(false); } });
 $('quit').addEventListener('click', () => {
   post('/api/quit', {}).then(() => {
     if (events) events.close();

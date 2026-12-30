@@ -77,6 +77,9 @@ awake. The iPad then locks itself after the time set under Settings > Display & 
 
 ## Weather
 
+The panel says when rain is likely to start or stop within twelve hours (a chance of 50 % or more), on the rest screen too.
+Tapping it shows the temperature and the chance of rain hour by hour, until the next tap or for 30 seconds.
+
 `weather` in `config.json` sets the place (`name`, `latitude`, `longitude`); remove it to hide the panel. Data comes from
 [Open-Meteo](https://open-meteo.com) (CC BY 4.0), refreshed every 15 minutes while a page is open.
 

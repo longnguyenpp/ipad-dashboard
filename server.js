@@ -82,8 +82,9 @@ async function updateWeather() {
   const place = config.weather;
   if (!place || !Number.isFinite(place.latitude) || !Number.isFinite(place.longitude)) { weather = null; return; }
   const query = new URLSearchParams({
-    latitude: place.latitude, longitude: place.longitude, timezone: 'auto', forecast_days: 3,
+    latitude: place.latitude, longitude: place.longitude, timezone: 'auto', forecast_days: 3, forecast_hours: 18,
     current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day',
+    hourly: 'temperature_2m,precipitation_probability,weather_code,is_day',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
   }).toString();
   if (query === weatherFor && Date.now() < weatherDueAt) return;
@@ -92,13 +93,16 @@ async function updateWeather() {
   try {
     const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`, { signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const { current, daily } = await response.json();
+    const { current, hourly, daily, utc_offset_seconds: offset } = await response.json();
     if (query !== weatherFor) return;
     weather = {
       place: String(place.name || ''), at: Date.now(), code: current.weather_code, day: current.is_day === 1,
       temperature: current.temperature_2m, feels: current.apparent_temperature, humidity: current.relative_humidity_2m,
       days: daily.time.map((date, i) => ({ date, code: daily.weather_code[i], min: daily.temperature_2m_min[i],
         max: daily.temperature_2m_max[i], rain: daily.precipitation_probability_max[i] })),
+      // Rain is given for the hour before each time, so the next entry tells about this hour.
+      hours: hourly.time.slice(0, -1).map((time, i) => ({ at: Date.parse(time + 'Z') - offset * 1000, time: time.slice(11, 16),
+        temperature: hourly.temperature_2m[i], day: hourly.is_day[i] === 1, code: hourly.weather_code[i + 1], rain: hourly.precipitation_probability[i + 1] })),
     };
     weatherDueAt = Date.now() + 15 * 60000;
     broadcast('weather', weather);
