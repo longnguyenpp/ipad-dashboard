@@ -141,16 +141,21 @@ h2 { font-size: 15px; font-weight: 600; }
 .teams { flex: none; margin-left: 18px; padding: 6px 0; color: var(--muted); white-space: nowrap; }
 .teams small { display: none; }
 .teams.warn { padding: 6px 12px; border-radius: 10px; background: var(--warn-fill); color: var(--text); }
-.teams.unread {
+.teams.unread, .claude {
   flex: 1 1 0; min-width: 0; display: flex; align-items: center; height: 44px; padding: 0 18px;
   border-radius: 14px; background: #5b5fc7; color: #fff; text-align: left;
 }
-.teams.unread svg { flex: none; width: 24px; height: 24px; margin-right: 10px; }
-.teams.unread span { flex: none; display: flex; align-items: center; font-size: 18px; font-weight: 700; }
-.teams.unread small { display: block; min-width: 0; margin-left: 14px; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.claude { margin-left: 18px; background: #1b7439; white-space: nowrap; }
+.claude.waiting { background: #fbb315; color: #191919; }
+.teams.unread + .claude { margin-left: 10px; }
+.teams.unread svg, .claude svg { flex: none; width: 24px; height: 24px; margin-right: 10px; }
+.teams.unread span, .claude span { flex: none; display: flex; align-items: center; font-size: 18px; font-weight: 700; }
+.teams.unread small, .claude small { display: block; min-width: 0; margin-left: 14px; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .teams.new, .rest-teams.new { animation: attention 1s ease-in-out infinite; }
 .alerting .date, .alerting .battery { display: none; }
+.claude.new, .rest-teams.finished.new { animation: glow 1s ease-in-out infinite; }
 @keyframes attention { 50% { background: #8b8ff0; } }
+@keyframes glow { 50% { opacity: .75; } }
 .link::before {
   content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px;
   border-radius: 50%; background: var(--green); vertical-align: 1px;
@@ -269,6 +274,9 @@ h2 { font-size: 15px; font-weight: 600; }
 .topic:active { background: var(--pressed); }
 .topic i { flex: none; width: 10px; height: 10px; margin-right: 11px; border-radius: 50%; background: var(--red); }
 .topic.idle i { background: var(--green); }
+.topic.waiting { background: var(--warn-fill); }
+.topic.waiting i { background: var(--warning); }
+.topic.waiting span { color: inherit; }
 .topic.busy i { background: var(--warning); animation: pulse 1.6s ease-in-out infinite; }
 .topic div { flex: 1; min-width: 0; }
 .topic strong, .topic span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -319,6 +327,11 @@ h2 { font-size: 15px; font-weight: 600; }
 .volume output { width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
 .mic { display: flex; align-items: center; height: 48px; margin-left: 14px; padding: 0 18px 0 14px; border-radius: 24px; background: var(--raised); font-weight: 500; white-space: nowrap; }
 .mic svg { width: 22px; height: 22px; margin-right: 8px; }
+/* In a Teams meeting its buttons take the place of the track. */
+.call { flex: none; display: flex; }
+.call .mic { margin-left: 10px; }
+.call .leave { background: var(--critical); color: #fff; }
+.in-call .transport, .in-call #mic, .in-call .cover, .in-call .track { display: none; }
 .mic[aria-pressed="true"] { background: var(--critical); color: #fff; }
 
 /* --- Rest screen --- */
@@ -332,6 +345,7 @@ h2 { font-size: 15px; font-weight: 600; }
 #restNote { min-height: 32px; font-size: 18px; }
 .rest .rest-teams { display: inline-block; max-width: 90vw; margin-bottom: 10px; padding: 14px 28px; border-radius: 18px; background: var(--warn-fill); color: var(--text); font-size: 30px; font-weight: 700; }
 .rest .rest-teams.unread { background: #5b5fc7; color: #fff; }
+.rest .rest-teams.finished { background: #1b7439; color: #fff; }
 
 /* --- Pairing, panel, messages --- */
 
@@ -390,9 +404,8 @@ h2 { font-size: 15px; font-weight: 600; }
   .deck { overflow: visible; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 104px; }
   .date, .battery { display: none; }
   .link { margin-left: auto; }
-  .teams.unread small, .teams:not(.unread):not(.warn) { display: none; }
+  .teams:not(.unread):not(.warn) { display: none; }
   .teams.warn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .alerting .link { margin-left: 12px; font-size: 0; }
   .media { position: sticky; bottom: 10px; box-shadow: 0 0 0 1px var(--line); flex-wrap: wrap; }
   .cover { order: -2; margin-left: 0; }
   .track { flex-basis: 60%; order: -1; margin-left: 0; }
@@ -400,6 +413,10 @@ h2 { font-size: 15px; font-weight: 600; }
   .transport { margin: 0; }
   .volume { flex-basis: 100%; order: 3; }
   .mic { margin-left: auto; }
+  .top { flex-wrap: wrap; }
+  .top > .teams, .top > .teams + .claude { order: 1; flex-basis: 100%; margin: 10px 0 0; }
+  .call { flex-basis: 100%; }
+  .call .mic { flex: 1; justify-content: center; margin: 0 4px 8px; padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
@@ -495,7 +512,7 @@ h2 { font-size: 15px; font-weight: 600; }
 }
 [data-theme="glass"] .topic { border-radius: 17px; }
 [data-theme="glass"] .ghost, [data-theme="glass"] .primary, [data-theme="glass"] .pager button { border-radius: 22px; }
-[data-theme="glass"] .teams.unread { border-radius: 22px; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .5), 0 6px 20px rgba(5, 8, 40, .35); }
+[data-theme="glass"] .teams.unread, [data-theme="glass"] .claude { border-radius: 22px; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .5), 0 6px 20px rgba(5, 8, 40, .35); }
 [data-theme="glass"] .panel, [data-theme="glass"] .toast { -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
 [data-theme="glass"] .panel { background: rgba(36, 38, 86, .72); }
 @media (max-width: 700px), (max-height: 560px) {

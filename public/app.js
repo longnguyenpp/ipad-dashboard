@@ -30,6 +30,9 @@ const icons = {
   next: 'M5 5l10 7-10 7zM19 5v14',
   sound: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11',
   muted: 'M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6',
+  camera: 'M3 7h12v10H3zM15 11l6-4v10l-6-4z',
+  cameraoff: 'M3 7h12v10H3zM15 11l6-4v10l-6-4zM4 3l16 18',
+  leave: 'M3 14.500c5-5 13-5 18 0l-2.500 3-4-1.500v-2.500a9 9 0 00-5 0V16l-4 1.500z',
   mic: 'M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3',
   micoff: 'M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3M4 3l16 18',
   app: 'M4 4h16v16H4zM4 9h16',
@@ -393,7 +396,6 @@ function renderTeams(teams, now) {
   const bar = $('teams');
   bar.hidden = !teams;
   const { trouble, unread, text } = teamsState(teams);
-  $('board').querySelector('.top').classList.toggle('alerting', unread);
   bar.className = 'teams' + (unread ? ' unread' : trouble ? ' warn' : '') + (unread && now - teams.latest < 60000 ? ' new' : '');
   document.querySelectorAll('.count').forEach(count => {
     count.hidden = !unread;
@@ -415,20 +417,11 @@ $('teams').addEventListener('click', () => act({ do: 'teams' }));
 
 // --- Claude topics ------------------------------------------------------------------
 
-const wasBusy = {};
-const fresh = {};  // Stopped since the last look, highlighted until tapped.
-
 const TOPICS_PER_PAGE = 4;
 let topicPage = 0;
 
 function renderTopics(topics, now) {
-  topics.forEach(topic => {
-    const busy = topic.status === 'busy';
-    if (busy || topic.done) delete fresh[topic.id];
-    else if (wasBusy[topic.id]) fresh[topic.id] = true;
-    wasBusy[topic.id] = busy;
-  });
-  const rank = topic => topic.done ? 2 : topic.status === 'busy' ? 0 : 1;
+  const rank = topic => topic.done ? 4 : { waiting: 1, busy: 2 }[topic.status] || 3;
   topics.sort((a, b) => rank(a) - rank(b) || b.since - a.since);
 
   const pages = Math.max(1, Math.ceil(topics.length / TOPICS_PER_PAGE));
@@ -454,18 +447,16 @@ function renderTopics(topics, now) {
       text.appendChild(make('span'));
       row.appendChild(text);
       row.addEventListener('click', () => {
-        delete fresh[row.dataset.id];
-        row.classList.remove('fresh');
-        if (row.dataset.vscode) act({ do: 'topic', id: row.dataset.id });
+        const topic = current.topics.find(one => one.id === row.dataset.id);
+        if (topic) openTopic(topic);
       });
       list.appendChild(row);
     }
     row.dataset.id = topic.id;
-    row.dataset.vscode = topic.vscode ? '1' : '';
-    const known = topic.status === 'busy' || topic.status === 'idle';
-    row.className = 'topic ' + (known ? topic.status : 'other') + (topic.done ? ' done' : '') + (fresh[topic.id] ? ' fresh' : '');
+    const known = ['busy', 'idle', 'waiting'].includes(topic.status);
+    row.className = 'topic ' + (known ? topic.status : 'other') + (topic.done ? ' done' : '') + (topic.fresh && topic.status !== 'waiting' ? ' fresh' : '');
     const time = elapsed(now - topic.since);
-    const status = topic.status === 'busy' ? t('Đang chạy {0}', time) : topic.status === 'idle' ? t('Đã dừng {0} trước', time) : t('Trạng thái: {0}, {1}', topic.status, time);
+    const status = topic.status === 'busy' ? t('Đang chạy {0}', time) : topic.status === 'waiting' ? t('Đang chờ bạn {0}', time) : topic.status === 'idle' ? t('Đã dừng {0} trước', time) : t('Trạng thái: {0}, {1}', topic.status, time);
     row.querySelector('strong').textContent = topic.name || t('(chưa có tên)');
     row.querySelector('span').textContent = (topic.main ? t('Ở màn chính') + ' · ' : '') + status + ' · ' + topic.folder;
   });
@@ -473,10 +464,42 @@ function renderTopics(topics, now) {
 
   fitTopics();
 
-  const running = topics.filter(topic => rank(topic) === 0).length;
-  const stopped = topics.filter(topic => rank(topic) === 1).length;
-  $('topicSummary').textContent = topics.length ? t('{0} chạy · {1} dừng', running, stopped) : '';
+  const waiting = topics.filter(topic => rank(topic) === 1).length;
+  const running = topics.filter(topic => rank(topic) === 2).length;
+  const stopped = topics.filter(topic => rank(topic) === 3).length;
+  $('topicSummary').textContent = topics.length ? (waiting ? t('{0} chờ', waiting) + ' · ' : '') + t('{0} chạy · {1} dừng', running, stopped) : '';
 }
+
+function openTopic(topic) {
+  topic.fresh = false;
+  renderTopics(current.topics, current.t);
+  renderClaude(current.topics, current.t);
+  act({ do: topic.vscode ? 'topic' : 'seen', id: topic.id });
+}
+
+// The sessions worth telling about: those that wait for an answer, else those that have just finished.
+function claudeNews(topics, now) {
+  const waiting = topics.filter(topic => topic.fresh && topic.status === 'waiting');
+  const list = waiting.length ? waiting : topics.filter(topic => topic.fresh && now - topic.since < 15 * 60000).sort((a, b) => b.since - a.since);
+  const names = list.map(topic => topic.name || t('(chưa có tên)'));
+  return { first: list[0], waiting: !!waiting.length, isNew: !!list.length && now - list[0].since < 60000, names: names.join(', '),
+    title: (waiting.length ? t('Claude chờ bạn') : t('Claude xong')) + (list.length > 1 ? ' (' + list.length + ')' : '') };
+}
+
+function renderClaude(topics, now) {
+  const news = claudeNews(topics, now);
+  $('claude').hidden = !news.first;
+  document.querySelector('.top').classList.toggle('alerting', !!news.first || $('teams').classList.contains('unread'));
+  if (!news.first) return;
+  $('claude').className = 'claude' + (news.waiting ? ' waiting' : '') + (news.isNew ? ' new' : '');
+  setIcon($('claudeMain'), 'chat', news.title);
+  $('claudeNote').textContent = news.names;
+}
+
+$('claude').addEventListener('click', () => {
+  const news = claudeNews(current.topics, current.t);
+  if (news.first) openTopic(news.first);
+});
 
 // Two lines for a name only where they fit.
 function fitTopics() {
@@ -669,6 +692,36 @@ document.querySelectorAll('[data-media]').forEach(button => {
   button.addEventListener('click', () => act({ do: 'media', value: button.dataset.media }));
 });
 
+// --- Teams meeting --------------------------------------------------------------------
+
+let leaveTimer = null;
+
+function renderMeeting(meeting) {
+  $('call').hidden = !meeting;
+  document.querySelector('.media').classList.toggle('in-call', !!meeting);
+  clearTimeout(leaveTimer);
+  leaveTimer = null;
+  if (!meeting) return;
+  const show = (name, on, iconOn, iconOff, textOn, textOff, unknown) => {
+    const button = document.querySelector('[data-call="' + name + '"]');
+    button.setAttribute('aria-pressed', String(on === false));
+    setIcon(button, on === false ? iconOff : iconOn, on === null ? unknown : t(on ? textOn : textOff));
+  };
+  show('mic', meeting.mic, 'mic', 'micoff', 'Mic bật', 'Mic tắt', 'Mic');
+  show('camera', meeting.camera, 'camera', 'cameraoff', 'Camera bật', 'Camera tắt', 'Camera');
+  show('leave', true, 'leave', '', 'Rời họp');
+}
+
+document.querySelectorAll('[data-call]').forEach(button => button.addEventListener('click', () => {
+  const value = button.dataset.call;
+  if (value === 'leave' && !leaveTimer) {
+    setIcon(button, 'leave', t('Chạm lần nữa'));
+    leaveTimer = setTimeout(() => { leaveTimer = null; setIcon(button, 'leave', t('Rời họp')); }, 3000);
+    return;
+  }
+  act({ do: 'meeting', value });
+}));
+
 // --- Rendering -------------------------------------------------------------------------
 
 let current = null;
@@ -688,6 +741,8 @@ function render() {
 }
 
 function receive(sample) {
+  // Locking the PC, perhaps with a button here, shows the rest screen without the wait after a touch.
+  if (sample.locked && !(current && current.locked)) touchedAt = 0;
   current = sample;
   receivedAt = Date.now();
   if (sample.point) {
@@ -698,6 +753,7 @@ function receive(sample) {
   renderTeams(sample.teams, sample.t);
   renderUsage(sample.usage, sample.t);
   renderTopics(sample.topics || [], sample.t);
+  renderClaude(sample.topics || [], sample.t);
   renderWeather();
   renderSound(sample);
   const battery = sample.battery;
@@ -723,6 +779,7 @@ function tickClock() {
   renderRest();
 }
 setInterval(tickClock, 1000);
+setInterval(() => stayAwake(), 1000);  // Browsers sometimes pause the clip on their own.
 
 // --- Rest screen ---------------------------------------------------------------------------
 // While the PC is locked or left alone: a dim clock, plus whatever must not be missed.
@@ -767,11 +824,17 @@ function renderRest() {
   alert.className = 'rest-teams' + (unread ? ' unread' + (now - teams.latest < 60000 ? ' new' : '') : '');
   alert.textContent = unread ? text + (teams.from.length ? ': ' + teams.from.join(', ') : '') : '⚠ ' + trouble;
 
+  const news = claudeNews(current && current.topics || [], now);
+  $('restClaude').hidden = offline || !news.first;
+  $('restClaude').className = 'rest-teams' + (news.waiting ? '' : ' finished') + (news.isNew ? ' new' : '');
+  $('restClaude').textContent = news.title + ': ' + news.names;
+
   if (weather) setIcon($('restWeather'), sky(weather.code, weather.day)[0], decimal(weather.temperature, 0) + '°C · ' + skyName(weather.code, weather.day));
   const topics = current && current.topics ? current.topics.filter(topic => !topic.done) : [];
   const running = topics.filter(topic => topic.status === 'busy').length;
+  const waiting = topics.filter(topic => topic.status === 'waiting').length;
   $('restNote').textContent = offline ? '⚠ ' + t('Mất kết nối với máy tính, tin Teams mới sẽ không hiện ở đây.')
-    : topics.length ? t('Claude: {0} đang chạy, {1} đã dừng', running, topics.length - running) : '';
+    : topics.length ? t('Claude: {0} đang chạy, {1} đã dừng', running, topics.length - running - waiting) + (waiting ? ', ' + t('{0} chờ', waiting) : '') : '';
 }
 
 // setDark at once: Safari starts the clip more readily within a touch.
@@ -842,10 +905,12 @@ function connect() {
     points = data.history;
     weather = data.weather;
     renderDeck(data);
+    renderMeeting(data.meeting);
     if (data.sample) { delete data.sample.point; receive(data.sample); }
   });
   events.addEventListener('sample', event => receive(JSON.parse(event.data)));
   events.addEventListener('weather', event => { weather = JSON.parse(event.data); renderWeather(); });
+  events.addEventListener('meeting', event => renderMeeting(JSON.parse(event.data)));
   events.addEventListener('buttons', event => renderDeck(JSON.parse(event.data)));
   events.onerror = () => {
     // Safari gives up for good after an HTTP error or a long sleep.

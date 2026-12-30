@@ -30,6 +30,7 @@
     <time id="clock" class="clock"></time>
     <div class="date"><span id="date"></span><small id="lunar"></small></div>
     <button id="teams" class="teams" type="button" hidden><span id="teamsMain"></span><small id="teamsNote"></small></button>
+    <button id="claude" class="claude" type="button" hidden><span id="claudeMain"></span><small id="claudeNote"></small></button>
     <span id="battery" class="battery"></span>
     <span id="awakeHint" class="awake-hint" hidden>Chạm màn hình để giữ sáng</span>
     <span id="link" class="link" role="status"></span>
@@ -76,6 +77,11 @@
       <output id="volumeValue" for="volume"></output>
     </div>
     <button type="button" class="mic" id="mic" aria-pressed="false"></button>
+    <div id="call" class="call" role="group" aria-label="Cuộc họp Teams" hidden>
+      <button type="button" class="mic" data-call="mic"></button>
+      <button type="button" class="mic" data-call="camera"></button>
+      <button type="button" class="mic leave" data-call="leave"></button>
+    </div>
     <img id="cover" class="cover" alt="" draggable="false" hidden>
     <div class="track"><strong id="trackTitle"></strong><span id="trackArtist"></span></div>
   </section>
@@ -84,6 +90,7 @@
 <div id="rest" class="rest" hidden aria-label="Màn hình nghỉ">
   <div id="restContent">
     <p id="restTeams" class="rest-teams" hidden></p>
+    <p id="restClaude" class="rest-teams" hidden></p>
     <time id="restClock"></time>
     <p id="restDate"></p>
     <p id="restWeather" class="rest-weather"></p>

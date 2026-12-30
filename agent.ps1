@@ -540,7 +540,9 @@ function Get-Topics {
     $done = $null
     if ($TopicsStateFile -and [IO.File]::Exists($TopicsStateFile)) { $done = (Read-Safely { Read-Shared $TopicsStateFile }).done }
 
-    $onMain = @([Deck.Desktop]::Windows('Code') | Where-Object { [Deck.Desktop]::IsOnMainScreen($_) } | ForEach-Object { [Deck.Desktop]::Title($_) })
+    $windows = @([Deck.Desktop]::Windows('Code'))
+    $onMain = @($windows | Where-Object { [Deck.Desktop]::IsOnMainScreen($_) } | ForEach-Object { [Deck.Desktop]::Title($_) })
+    $inFront = @($windows | Where-Object { [Deck.Desktop]::IsInFront($_) } | ForEach-Object { [Deck.Desktop]::Title($_) })
     $bySession = @{}
     foreach ($path in [IO.Directory]::GetFiles($sessionsDir, '*.json')) {
         $parsed = Read-Safely { Read-Shared $path }
@@ -558,6 +560,7 @@ function Get-Topics {
             name   = [string]$s.name
             folder = ([string]$s.cwd).TrimEnd('\', '/') -replace '^.*[\\/]', ''
             main   = [bool]($onMain | Where-Object { Test-TopicTitle $_ $s.name })
+            front  = [bool]($inFront | Where-Object { Test-TopicTitle $_ $s.name })
             status = [string]$s.status
             since  = $since
             done   = $doneAt -gt 0 -and [long]$s.promptedAt -le $doneAt -and -not ($s.status -eq 'busy' -and $since -gt $doneAt)

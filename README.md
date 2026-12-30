@@ -46,6 +46,19 @@ would not show.
 The bar above the buttons has previous, next, the volume and what is playing, with its cover. It also offers play, mute and the
 microphone as long as the deck has no button for them. Swiping sideways anywhere on it changes the volume.
 
+## Claude sessions
+
+A bar at the top tells when a session waits for an answer or has finished, on the rest screen too. Tapping it opens the
+session. It goes away once the session has been tapped, or its window was in front while the PC was in use, and after 15 minutes
+for a finished one.
+
+## Teams meetings
+
+During a meeting the sound bar offers the microphone, the camera and leaving. This uses the local interface Teams has for
+devices such as a Stream Deck, which is off at first: in Teams, open Settings > Privacy > Third-party app API > Manage API and
+turn on "Enable API" (an administrator may have disabled it). At the first press in a meeting Teams asks whether to allow the
+"iPad dashboard". Microsoft does not document the messages, so a Teams update may break this.
+
 ## Press counts
 
 The PC page shows how often each button was pressed under "Thống kê". The counts are kept per day in `stats.json`, on this PC
@@ -55,7 +68,8 @@ only; delete the file while the dashboard is stopped to start over.
 
 When the PC is locked, or idle for `restAfterMinutes` (default 5, 0 turns it off) with nothing playing and no app using the
 microphone, the iPad shows a dim clock with weather, unread Teams messages and Claude status. It also appears after a minute
-without a connection. Touching the iPad brings the buttons back for two minutes; using the PC brings them back at once.
+without a connection. Locking shows it at once, otherwise it waits until two minutes after the last touch. Touching the iPad
+brings the buttons back for two minutes; using the PC brings them back at once.
 
 After five minutes of that with the PC locked, off or out of reach, the screen goes black and the page stops keeping the iPad
 awake. The iPad then locks itself after the time set under Settings > Display & Brightness > Auto-Lock.
@@ -88,5 +102,6 @@ awake. The iPad then locks itself after the time set under Settings > Display & 
 ## Security
 
 Other devices must enter the PIN once; five wrong tries lock pairing for five minutes. A paired device can only
-trigger what is in `config.json`, plus volume, mute, media keys, opening a listed topic and refreshing the Claude usage. Traffic is plain HTTP,
+trigger what is in `config.json`, plus volume, mute, media keys, opening a listed topic, refreshing the Claude usage and the
+Teams meeting buttons. Traffic is plain HTTP,
 so use it on a Wi-Fi you trust and stop it on public ones.
