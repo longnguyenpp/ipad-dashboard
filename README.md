@@ -57,9 +57,10 @@ shows what Claude said last, or the error. The bar goes away once that was close
 front while the PC was in use, and after 15 minutes for a finished one.
 
 On the iPad a card on top also tells it, like a notification, unless the screen was touched in the last three seconds or the
-session is in front on the PC. A tap opens it in full, a swipe puts it away (a question still waits in the bar). It goes by
-itself after 20 seconds, a question after two minutes. "Khi Claude xong hoặc hỏi" under theme and language turns the cards off.
-What was opened closes two minutes after the last touch. Nothing can be read or answered while the PC is locked.
+session is in front on the PC. A tap opens it in full, a swipe puts it away (a question still waits in the bar). It stays
+until then, or until the PC has dealt with it; of several, the next one lies underneath. "Khi Claude xong hoặc hỏi" under theme
+and language turns the cards off. What was opened closes two minutes after the last touch. Nothing can be read or answered while
+the PC is locked.
 
 ### Answering questions
 

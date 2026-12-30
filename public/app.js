@@ -697,6 +697,8 @@ function openReader(id) {
 }
 
 function readTopic(id) {
+  const topic = current.topics.find(one => one.id === id);
+  if (topic) putAway.add(noticeKey(topic));
   Object.assign(reader, { id, reply: null, question: null, picked: [], shown: null });
   $('readerText').textContent = $('readerAsk').textContent = '';
   renderReader();
@@ -836,34 +838,35 @@ document.querySelectorAll('#readerPager button').forEach(button => {
 });
 
 // --- What has just come up ------------------------------------------------------------------
-// A card like a notification: a tap opens the reader, a swipe puts it away. One at a time, and a
-// question goes before an error, that before a finished session. The bar in the header stays.
+// A card like a notification: a tap opens the reader, a swipe puts it away. It stays until then, or
+// until the PC has dealt with it. Of several, a question lies on top, then an error, then the newest.
 
-const NOTICE_MS = 20000;       // A question stays as long as an open reader.
-const announced = new Set();
+const recent = new Set();      // What has come up while this page was looking.
+const putAway = new Set();     // Swiped away, or read.
 let notice = null;             // { id, key, rank, at, held }
 let noticeTimer = null;
 
+const noticeKey = topic => topic.asking || topic.id + topic.since;
+
 function followNotice() {
-  const now = Date.now();
-  const keyOf = topic => topic.asking || topic.id + topic.since;
-  const rank = topic => topic.asking ? 0 : topic.failed ? 1 : 2;
-  if (notice && !notice.held) {
-    const topic = current.topics.find(one => one.id === notice.id);
-    const over = notice.at && now - notice.at > (notice.rank ? NOTICE_MS : READER_MS);
-    if (over || !topic || !topic.fresh || keyOf(topic) !== notice.key || current.locked) hideNotice();
+  const wanted = look.read === 'show' && keepAwake;
+  if (wanted) {
+    current.topics.filter(topic => topic.fresh && (topic.asking || (isFinished(topic) && current.t - topic.since < 60000)))
+      .forEach(topic => recent.add(noticeKey(topic)));
   }
-  const due = current.topics.filter(topic => topic.fresh && !announced.has(keyOf(topic)) && (topic.asking || (isFinished(topic) && current.t - topic.since < 60000)))
-    .sort((a, b) => rank(a) - rank(b) || b.since - a.since)[0];
-  if (!due || (notice && (notice.held || rank(due) >= notice.rank))) return;
-  if (look.read !== 'show' || !keepAwake || editing || current.locked || now - touchedAt < 3000) return;
-  if (!$('rest').hidden || [...document.querySelectorAll('.overlay')].some(overlay => !overlay.hidden)) return;
-  announced.add(keyOf(due));
-  const mine = notice = { id: due.id, key: keyOf(due), rank: rank(due) };
-  fetch('/api/reply?id=' + due.id, { credentials: 'same-origin' }).then(response => response.json()).then(result => {
+  if (notice && notice.held) return;
+  const rank = topic => topic.asking ? 0 : topic.failed ? 1 : 2;
+  const due = !wanted || current.locked ? [] : current.topics.filter(topic => topic.fresh && recent.has(noticeKey(topic)) && !putAway.has(noticeKey(topic)))
+    .sort((a, b) => rank(a) - rank(b) || b.since - a.since);
+  if (notice && !due.some(topic => noticeKey(topic) === notice.key)) hideNotice();
+  const top = due[0];
+  if (!top || (notice && noticeKey(top) === notice.key)) return;
+  if (editing || Date.now() - touchedAt < 3000 || !$('rest').hidden || [...document.querySelectorAll('.overlay')].some(overlay => !overlay.hidden)) return;
+  const mine = notice = { id: top.id, key: noticeKey(top), rank: rank(top) };
+  fetch('/api/reply?id=' + top.id, { credentials: 'same-origin' }).then(response => response.json()).then(result => {
     if (notice !== mine) return;
-    if (result.locked || reader) hideNotice(); else showNotice(due, result);
-  }).catch(() => { announced.delete(mine.key); if (notice === mine) hideNotice(); });  // Tried again with the next sample.
+    if (result.locked || reader) hideNotice(); else showNotice(top, result);
+  }).catch(() => { if (notice === mine) hideNotice(); });  // Tried again with the next sample.
 }
 
 function showNotice(topic, { reply, question }) {
@@ -927,7 +930,7 @@ function hideNotice(x = 0, y = -200) {
   const end = event => {
     if (!start || event.pointerId !== start.id) return;
     const x = event.clientX - start.x, y = event.clientY - start.y, length = Math.hypot(x, y);
-    const away = event.type === 'pointerup' && ignored && (length > 70 || (length > 20 && length / (event.timeStamp - start.t) > .2));
+    const away = event.type === 'pointerup' && ignored && (length > 50 || (length > 20 && length / (event.timeStamp - start.t) > .2));
     start = null;
     card.classList.remove('held');
     if (!notice) return;
@@ -935,6 +938,7 @@ function hideNotice(x = 0, y = -200) {
     if (!away) { card.style.transform = ''; return; }
     // Seen, as when the reader is closed; a question still waits.
     const topic = current.topics.find(one => one.id === notice.id);
+    putAway.add(notice.key);
     hideNotice(x / length * 700, y / length * 700);
     if (topic && isFinished(topic)) markSeen(topic);
   };
