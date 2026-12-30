@@ -680,18 +680,18 @@ function addMarkdown(root, text) {
 }
 
 const READER_MS = 2 * 60000;   // Closes this long after the last touch.
-let reader = null;             // { ids, id, auto, at, reply, question, picked }
-const announced = new Set();   // What has already come up by itself.
+let reader = null;             // { ids, id, at, reply, question, picked }
 
 const readerTopic = () => reader && current.topics.find(topic => topic.id === reader.id);
 const isFinished = topic => topic.fresh && topic.status !== 'waiting';
 
 // Without an id: what most likely matters. Questions first, then errors, then other news, then what was said last.
-function openReader(id, auto) {
+function openReader(id) {
   const rank = topic => topic.asking ? 0 : topic.status === 'waiting' ? 1 : topic.fresh ? (topic.failed ? 2 : 3) : topic.done ? 5 : 4;
   const topics = (current && current.topics || []).slice().sort((a, b) => rank(a) - rank(b) || b.since - a.since);
   if (!topics.length) { toast('Không có phiên Claude nào đang mở.'); return; }
-  reader = { ids: topics.map(topic => topic.id), auto: !!auto, at: Date.now() };
+  hideNotice();
+  reader = { ids: topics.map(topic => topic.id), at: Date.now() };
   $('reader').hidden = false;
   readTopic(id || topics[0].id);
 }
@@ -806,29 +806,16 @@ function sendAnswer() {
   });
 }
 
-// With every sample: keeps an open reader up to date, or opens it for what has just come up.
+// With every sample: keeps an open reader up to date, or tells what has just come up.
 function followClaude() {
-  const now = Date.now();
   if (reader) {
     const topic = readerTopic();
-    // Opened by itself and never touched: goes once the PC has dealt with it.
-    const settled = reader.auto && touchedAt < reader.at && !(topic && topic.fresh);
-    if (!topic || current.locked || settled || now - Math.max(reader.at, touchedAt) > READER_MS) closeReader();
+    if (!topic || current.locked || Date.now() - Math.max(reader.at, touchedAt) > READER_MS) closeReader();
     else { renderReader(); loadReply(); }
-    return;
   }
-  const due = current.topics.filter(topic => topic.fresh && !announced.has(topic.asking || topic.id + topic.since)
-    && (topic.asking || (isFinished(topic) && current.t - topic.since < 60000)));
-  if (!due.length || look.read !== 'show' || !keepAwake || editing || current.locked || now - touchedAt < 3000) return;
-  if (!$('rest').hidden || [...document.querySelectorAll('.overlay')].some(overlay => !overlay.hidden)) return;
-  due.forEach(topic => announced.add(topic.asking || topic.id + topic.since));
-  openReader((due.find(topic => topic.asking) || due.find(topic => topic.failed) || due[0]).id, true);
+  followNotice();
 }
 
-// A finger already on its way to a button must not answer or close what has just come up.
-$('reader').addEventListener('click', event => {
-  if (reader && reader.auto && Date.now() - reader.at < 800) { event.stopPropagation(); event.preventDefault(); }
-}, true);
 $('reader').addEventListener('click', event => { if (event.target === $('reader')) doneReading(); });
 $('closeReader').addEventListener('click', doneReading);
 $('readerSend').addEventListener('click', sendAnswer);
@@ -847,6 +834,114 @@ document.querySelectorAll('#readerPager button').forEach(button => {
     readTopic(ids[ids.indexOf(reader.id) + Number(button.dataset.step)]);
   });
 });
+
+// --- What has just come up ------------------------------------------------------------------
+// A card like a notification: a tap opens the reader, a swipe puts it away. One at a time, and a
+// question goes before an error, that before a finished session. The bar in the header stays.
+
+const NOTICE_MS = 20000;       // A question stays as long as an open reader.
+const announced = new Set();
+let notice = null;             // { id, key, rank, at, held }
+let noticeTimer = null;
+
+function followNotice() {
+  const now = Date.now();
+  const keyOf = topic => topic.asking || topic.id + topic.since;
+  const rank = topic => topic.asking ? 0 : topic.failed ? 1 : 2;
+  if (notice && !notice.held) {
+    const topic = current.topics.find(one => one.id === notice.id);
+    const over = notice.at && now - notice.at > (notice.rank ? NOTICE_MS : READER_MS);
+    if (over || !topic || !topic.fresh || keyOf(topic) !== notice.key || current.locked) hideNotice();
+  }
+  const due = current.topics.filter(topic => topic.fresh && !announced.has(keyOf(topic)) && (topic.asking || (isFinished(topic) && current.t - topic.since < 60000)))
+    .sort((a, b) => rank(a) - rank(b) || b.since - a.since)[0];
+  if (!due || (notice && (notice.held || rank(due) >= notice.rank))) return;
+  if (look.read !== 'show' || !keepAwake || editing || current.locked || now - touchedAt < 3000) return;
+  if (!$('rest').hidden || [...document.querySelectorAll('.overlay')].some(overlay => !overlay.hidden)) return;
+  announced.add(keyOf(due));
+  const mine = notice = { id: due.id, key: keyOf(due), rank: rank(due) };
+  fetch('/api/reply?id=' + due.id, { credentials: 'same-origin' }).then(response => response.json()).then(result => {
+    if (notice !== mine) return;
+    if (result.locked || reader) hideNotice(); else showNotice(due, result);
+  }).catch(() => { announced.delete(mine.key); if (notice === mine) hideNotice(); });  // Tried again with the next sample.
+}
+
+function showNotice(topic, { reply, question }) {
+  const card = $('notice');
+  const reason = failures[topic.failed];
+  clearTimeout(noticeTimer);
+  notice.at = Date.now();
+  card.className = 'notice ' + ['c-yellow', 'c-red', 'c-green'][notice.rank];
+  card.style.transform = '';
+  $('noticeIcon').textContent = '';
+  $('noticeIcon').appendChild(tile('chat'));
+  $('noticeTitle').textContent = t(['Claude chờ bạn', 'Claude gặp lỗi', 'Claude xong'][notice.rank]);
+  $('noticeName').textContent = topic.name || t('(chưa có tên)');
+  const asked = question && question.items[0];
+  $('noticeText').textContent = asked ? plainText(asked.text) + (question.items.length > 1 ? ' (+' + (question.items.length - 1) + ')' : '') + '\n' + asked.options.map(option => option.label).join(' · ')
+    : (reason ? t(reason) + ' · ' : '') + plainText(reply ? reply.text : '');
+  card.hidden = false;
+  document.body.classList.add('noticed');
+}
+
+// The first words, without the Markdown.
+function plainText(markdown) {
+  const root = make('div');
+  addMarkdown(root, markdown.slice(0, 2000));
+  root.querySelectorAll('.item i').forEach(mark => { mark.textContent += ' '; });
+  root.querySelectorAll('h3').forEach(heading => { heading.textContent = heading.textContent.replace(/[:.]?$/, ':'); });
+  return [...root.children].map(part => part.textContent).join(' ').replace(/\s+/g, ' ').slice(0, 300);
+}
+
+// Leaves upwards, or on the way the finger pushed it.
+function hideNotice(x = 0, y = -200) {
+  notice = null;
+  const card = $('notice');
+  if (card.hidden) return;
+  document.body.classList.remove('noticed');
+  card.classList.remove('held');
+  card.classList.add('leaving');
+  card.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { card.hidden = true; }, 220);
+}
+
+(() => {
+  const card = $('notice');
+  let start = null;
+  let ignored = false;  // Until the next touch: this one was a swipe, or already on its way to what lies underneath.
+  card.addEventListener('pointerdown', event => {
+    if (event.button > 0 || !event.isPrimary || !notice) return;
+    ignored = Date.now() - notice.at < 800;
+    if (ignored) return;
+    start = { id: event.pointerId, x: event.clientX, y: event.clientY, t: event.timeStamp };
+    notice.held = true;
+  });
+  card.addEventListener('pointermove', event => {
+    if (!start || event.pointerId !== start.id) return;
+    const x = event.clientX - start.x, y = event.clientY - start.y;
+    if (!ignored && Math.hypot(x, y) < 10) return;
+    if (!ignored) { ignored = true; card.classList.add('held'); card.setPointerCapture(start.id); }
+    card.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
+  });
+  const end = event => {
+    if (!start || event.pointerId !== start.id) return;
+    const x = event.clientX - start.x, y = event.clientY - start.y, length = Math.hypot(x, y);
+    const away = event.type === 'pointerup' && ignored && (length > 70 || (length > 20 && length / (event.timeStamp - start.t) > .2));
+    start = null;
+    card.classList.remove('held');
+    if (!notice) return;
+    notice.held = false;
+    if (!away) { card.style.transform = ''; return; }
+    // Seen, as when the reader is closed; a question still waits.
+    const topic = current.topics.find(one => one.id === notice.id);
+    hideNotice(x / length * 700, y / length * 700);
+    if (topic && isFinished(topic)) markSeen(topic);
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+  card.addEventListener('click', () => { if (!ignored && notice) openReader(notice.id); });
+})();
 
 // --- Claude plan usage ------------------------------------------------------------------
 
@@ -1257,7 +1352,7 @@ document.addEventListener('visibilitychange', stayAwake);
 const lookChoices = {
   theme: [['dark', 'Tối'], ['light', 'Sáng'], ['glass', 'Kính'], ['darkglass', 'Kính tối'], ['auto', 'Theo thiết bị']],
   language: [['vi', 'Tiếng Việt'], ['en', 'English']],
-  read: [['show', 'Tự hiện lời Claude'], ['bar', 'Chỉ báo ở đầu trang']],
+  read: [['show', 'Hiện thẻ thông báo'], ['bar', 'Chỉ báo ở đầu trang']],
 };
 
 Object.keys(lookChoices).forEach(kind => lookChoices[kind].forEach(([value, name]) => {

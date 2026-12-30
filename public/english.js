@@ -102,7 +102,7 @@ const englishTexts = {
   'Chọn được nhiều câu': 'Choose one or more',
   'Muốn gõ câu trả lời khác thì trả lời trên máy tính.': 'To type another answer, use the PC.',
   'Đã gửi cho Claude.': 'Sent to Claude.',
-  'Tự hiện lời Claude': 'Show its words',
+  'Hiện thẻ thông báo': 'Show a notification',
   'Chỉ báo ở đầu trang': 'Only the bar on top',
   'Đã dùng, {0}': 'Used, {0}',
   'Làm mới {0}': 'Resets {0}',

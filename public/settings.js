@@ -1,5 +1,5 @@
 'use strict';
-// Theme, language and whether Claude's words come up by themselves. Each device remembers its own. Loaded in the head, so the page never
+// Theme, language and whether news from Claude comes up as a card. Each device remembers its own. Loaded in the head, so the page never
 // shows in the wrong colours first.
 
 const look = { theme: 'dark', language: 'vi', read: 'show' };
