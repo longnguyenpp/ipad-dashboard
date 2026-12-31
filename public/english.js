@@ -75,7 +75,6 @@ const englishTexts = {
   'Không đọc được Teams': 'Cannot read Teams',
   'Teams chưa chạy': 'Teams is not running',
   '{0} tin Teams chưa đọc': '{0} unread in Teams',
-  'Teams có thông báo mới': 'New activity in Teams',
   'mới nhất {0} trước': 'latest {0} ago',
   'Teams: không có tin mới': 'Teams: nothing new',
   'Đang chạy {0}': 'Running for {0}',

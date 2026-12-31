@@ -121,10 +121,11 @@ Tapping it shows the temperature and the chance of rain hour by hour, until the 
   a page asks, for a session that is open, and nothing of them is stored or logged.
 - Switching the sound output uses `IPolicyConfig`, the undocumented interface behind the sound settings of Windows. The device for
   calls moves along if it was the same one.
-- Unread Teams messages: Teams reports its unread count to Windows as a badge, stored in
-  `%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`. Only that count and the titles of pending Teams toasts
-  (who wrote) are read, never message text. What counts as unread is up to Teams. The header warns when Teams is not running or
-  the count cannot be read. The database format is internal to Windows.
+- Unread Teams messages: Teams draws the count on its taskbar button and offers it nowhere else, but notes every change in its
+  log, `%LOCALAPPDATA%\Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\Logs`. Only the count and its time are taken
+  from there; now and then they arrive up to 15 seconds late. Who wrote is shown if Teams sends its notifications through
+  Windows. Message text is never read. What counts as unread is up to Teams. The log is an internal format, tested with Teams
+  26334: the header warns when Teams is not running, or has not noted a count since it was started.
 - Claude plan usage is read from the copy Claude Code caches in `~/.claude.json`, so it is only as fresh as that copy; the
   panel shows its age. Tapping it runs `claude -p /usage`, which makes Claude Code renew that copy without using up any of the
   plan. That works with Claude Code 2.1.358 but is not documented, so an update may change it. The dashboard itself never

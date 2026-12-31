@@ -340,49 +340,83 @@ function switchOutput(id) {
 }
 
 // --- Unread Teams messages -----------------------------------------------------------
-// Teams reports its unread count to Windows as a badge, and Windows keeps badges and
-// pending toasts in this database. Only the count and the toast titles (who wrote) are
-// read, never message text.
+// Teams draws its unread count on its taskbar button and tells no one else, but it notes every
+// change in its own log. Only the count and its time are taken from there. Who wrote comes from
+// the titles of pending toasts, if Teams shows them through Windows. Message text is never read.
 
-const notificationsFile = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'Windows', 'Notifications', 'wpndatabase.db');
+const localFolder = process.env.LOCALAPPDATA || '';
+const teamsFolder = path.join(localFolder, 'Packages', 'MSTeams_8wekyb3d8bbwe');
+const teamsLogs = path.join(teamsFolder, 'LocalCache', 'Microsoft', 'MSTeams', 'Logs');
+const badgeLines = /^(\S+) .*TaskbarBadgeService([\w:]+): (?:SetBadge )?Setting badge:? (?:NumericBadge\{(\d+)\}|\w+)/gm;
+const notificationsFile = path.join(localFolder, 'Microsoft', 'Windows', 'Notifications', 'wpndatabase.db');
 const teamsApp = 'MSTeams_8wekyb3d8bbwe!MSTeams';
-let teams = null;        // Null while Teams is not installed.
+let teamsLog = { name: '', offset: 0 };
+const teamsCounts = {};  // The last count of each account, and when it was noted.
+let teams = { unread: 0, from: [], latest: null };
 let teamsReadAt = 0;
 let teamsError = '';
 
-const fromFileTime = ticks => Number(BigInt(ticks) / 10000n - 11644473600000n);
+// Teams writes UTC but labels it as local time. Should that be put right one day, the label counts.
+function logTime(text) {
+  const times = [Date.parse(text.slice(0, 23) + 'Z'), Date.parse(text)].filter(time => time < Date.now() + 5000);
+  return times.length ? Math.max(...times) : Date.now();
+}
+
+// Reads what is new in the log. A new file is started at every launch and after every 2 MB.
+function followTeamsLog() {
+  const names = fs.existsSync(teamsLogs) ? fs.readdirSync(teamsLogs).filter(name => /^MSTeams_\d{4}-.*\.log$/.test(name)).sort() : [];
+  let index = names.indexOf(teamsLog.name);
+  if (index < 0) {  // The first look goes back to the last file with a count.
+    index = Math.max(0, names.length - 1);
+    while (index > 0 && !fs.readFileSync(path.join(teamsLogs, names[index]), 'utf8').includes('Setting badge')) index--;
+  }
+  for (const name of names.slice(index)) {
+    if (name !== teamsLog.name) teamsLog = { name, offset: 0 };
+    const handle = fs.openSync(path.join(teamsLogs, name), 'r');
+    try {
+      const added = Buffer.alloc(Math.max(0, fs.fstatSync(handle).size - teamsLog.offset));
+      fs.readSync(handle, added, 0, added.length, teamsLog.offset);
+      const whole = added.lastIndexOf('\n') + 1;  // The last line may still be on its way.
+      for (const [, time, account, count] of added.toString('utf8', 0, whole).matchAll(badgeLines)) {
+        teamsCounts[account] = { count: Number(count || 0), at: logTime(time) };  // Without a number it shows the presence instead.
+      }
+      teamsLog.offset += whole;
+    } finally { fs.closeSync(handle); }
+  }
+}
+
 const fromXml = text => text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (all, dec, hex, name) =>
   dec ? String.fromCodePoint(Number(dec)) : hex ? String.fromCodePoint(parseInt(hex, 16))
     : { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[name] || all);
 
-function readTeams(running) {
+function teamsSenders() {
   let db;
   try {
     db = new DatabaseSync(notificationsFile, { readOnly: true });
-    const handler = db.prepare('SELECT RecordId AS id FROM NotificationHandler WHERE PrimaryId = ?').get(teamsApp);
-    if (!handler) return teams = null;
-    const rows = db.prepare(`SELECT Type AS type, CAST(ArrivalTime AS TEXT) AS arrived, Payload AS payload
-      FROM Notification WHERE HandlerId = ? AND Type IN ('badge', 'toast') ORDER BY ArrivalTime DESC`).all(handler.id)
-      .map(row => ({ type: row.type, at: fromFileTime(row.arrived), xml: Buffer.from(row.payload || '').toString('utf8') }));
+    const rows = db.prepare(`SELECT n.Payload AS payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId
+      WHERE h.PrimaryId = ? AND n.Type = 'toast' ORDER BY n.ArrivalTime DESC`).all(teamsApp);
+    return [...new Set(rows.map(row => fromXml((/<text\b[^>]*>([^<]*)<\/text>/.exec(Buffer.from(row.payload || '').toString('utf8')) || [])[1] || '').trim())
+      .filter(Boolean))].slice(0, 3);
+  } catch { return teams.from; }  // Usually the database is briefly busy.
+  finally { if (db) db.close(); }
+}
 
-    const badge = rows.find(row => row.type === 'badge');
-    const value = badge ? (/<badge[^>]*\bvalue="([^"]*)"/.exec(badge.xml) || [])[1] : '0';
-    // A badge can also be a symbol, which means "something is unread" without a number.
-    const unread = /^\d+$/.test(value) ? Number(value) : value === 'none' ? 0 : null;
-    const before = teams;
-    const grew = unread !== 0 && (!before || before.unread === 0 || (unread || 0) > (before.unread || 0));
-    const from = unread === 0 ? [] : [...new Set(rows.filter(row => row.type === 'toast')
-      .map(row => fromXml((/<text\b[^>]*>([^<]*)<\/text>/.exec(row.xml) || [])[1] || '').trim()).filter(Boolean))].slice(0, 3);
-    teams = { unread, from, latest: unread === 0 ? null : grew ? badge.at : before.latest };
+function readTeams({ teamsOn: running, teamsSince }) {
+  if (!fs.existsSync(teamsFolder)) return null;  // Not installed.
+  let error = '';
+  try {
+    followTeamsLog();
+    // Teams notes its count at every launch. If it does not, an update has changed the log, and the last count is worthless.
+    const noted = Object.values(teamsCounts).filter(one => !teamsSince || one.at > teamsSince - 5000);
+    if (!noted.length && running && Date.now() - teamsSince > 120000) throw new Error('no unread count in its log');
+    const unread = noted.reduce((sum, one) => sum + one.count, 0);
+    teams = { unread, from: unread ? teamsSenders() : [],
+      latest: unread > teams.unread ? Math.max(...noted.filter(one => one.count).map(one => one.at)) : unread ? teams.latest : null };
     teamsReadAt = Date.now();
-    teamsError = '';
-  } catch (error) {  // Usually the database is briefly busy.
-    if (teamsReadAt && Date.now() - teamsReadAt < 15000) return teams && { ...teams, running };
-    if (error.message !== teamsError) log(`teams: ${error.message}`);
-    teamsError = error.message;
-    return { failed: true };
-  } finally { if (db) db.close(); }
-  return { ...teams, running };
+  } catch (problem) { error = problem.message; }
+  if (error && error !== teamsError) log(`teams: ${error}`);
+  teamsError = error;
+  return error && Date.now() - teamsReadAt > 15000 ? { failed: true } : { ...teams, running };
 }
 
 loadConfig();
@@ -617,7 +651,7 @@ function onSample(sample) {
   markQuestions(sample.topics);
   sample.outputs = sample.outputs || [];
   markOutputs(sample.outputs);
-  latest = { ...sample, t: Date.now(), teams: readTeams(sample.teamsOn), away: isAway(sample), cpu: readCpu(), mem: { used: total - os.freemem(), total }, disks: readDisks(), usage: readUsage() };
+  latest = { ...sample, t: Date.now(), teams: readTeams(sample), away: isAway(sample), cpu: readCpu(), mem: { used: total - os.freemem(), total }, disks: readDisks(), usage: readUsage() };
   const last = history[history.length - 1];
   // Samples taken early to show the effect of a tap would distort the time axis.
   if (!last || latest.t - last.t > 1500) {

@@ -837,6 +837,11 @@ function Test-MicInUse {
     [bool]($uses | Where-Object { $_.GetValue('LastUsedTimeStop') -eq 0 })
 }
 
+function Get-TeamsStart {
+    $first = [Diagnostics.Process]::GetProcessesByName('ms-teams') | ForEach-Object { $_.StartTime } | Sort-Object | Select-Object -First 1
+    ([DateTimeOffset]$first).ToUnixTimeMilliseconds()
+}
+
 function Get-Logo([string]$Target) {
     if ($Target -notmatch '^shell:|[\\/]') { $Target = (Get-Command $Target -CommandType Application | Select-Object -First 1).Source }
     [Deck.Logo]::Read($Target, 128)
@@ -912,6 +917,7 @@ while ($true) {
         inCall  = $idle -ge 30 -and (Read-Safely { Test-MicInUse })
         locked  = Read-Safely { [Deck.Presence]::IsLocked() }
         teamsOn = [Diagnostics.Process]::GetProcessesByName('ms-teams').Length -gt 0
+        teamsSince = Read-Safely { Get-TeamsStart }
     }
     $sample.tookMs = $clock.ElapsedMilliseconds - $started
     Send $sample

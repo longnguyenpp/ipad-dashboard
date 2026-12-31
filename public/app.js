@@ -490,8 +490,8 @@ $('outputs').addEventListener('click', event => { if (event.target === $('output
 function teamsState(teams) {
   return {
     trouble: teams ? teams.failed ? t('Không đọc được Teams') : !teams.running ? t('Teams chưa chạy') : '' : '',
-    unread: !!teams && !teams.failed && teams.unread !== 0,
-    text: teams && teams.unread ? t('{0} tin Teams chưa đọc', teams.unread) : t('Teams có thông báo mới'),
+    unread: !!teams && !teams.failed && teams.unread > 0,
+    text: teams && teams.unread ? t('{0} tin Teams chưa đọc', teams.unread) : '',
   };
 }
 
@@ -502,7 +502,7 @@ function renderTeams(teams, now) {
   bar.className = 'teams' + (unread ? ' unread' : trouble ? ' warn' : '') + (unread && now - teams.latest < 60000 ? ' new' : '');
   document.querySelectorAll('.count').forEach(count => {
     count.hidden = !unread;
-    count.textContent = unread ? teams.unread === null ? '!' : teams.unread > 99 ? '99+' : teams.unread : '';
+    count.textContent = unread ? teams.unread > 99 ? '99+' : teams.unread : '';
   });
   if (!teams) return;
   const main = $('teamsMain');
