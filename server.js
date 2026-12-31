@@ -339,55 +339,6 @@ function switchOutput(id) {
   return send({ do: 'output', id: target.id });
 }
 
-// --- Teams meetings ----------------------------------------------------------------------
-// Teams' own local interface for devices such as a Stream Deck. It is off until switched on
-// under Settings > Privacy > Third-party app API, and asks once, in a meeting, for permission.
-
-const teamsPort = Number(process.env.TEAMS_PORT) || 8124;
-const meetingActions = { mic: 'toggle-mute', camera: 'toggle-video', leave: 'leave-call' };
-let teamsSocket = null;
-let teamsRetryAt = 0;
-let teamsRequest = 0;
-const teamsAnswers = new Map();
-let meeting = null;  // Null outside a meeting. mic and camera are null until Teams gives permission.
-
-function setMeeting(next) {
-  if (JSON.stringify(next) === JSON.stringify(meeting)) return;
-  meeting = next;
-  broadcast('meeting', meeting);
-}
-
-function connectTeams(running) {
-  if (teamsSocket || !running || Date.now() < teamsRetryAt) return;
-  teamsRetryAt = Date.now() + 10000;
-  const query = new URLSearchParams({ token: state.teamsToken || '', 'protocol-version': '2.0.0', manufacturer: 'Local', device: 'iPad', app: 'iPad dashboard', 'app-version': '1.0' });
-  const socket = teamsSocket = new WebSocket(`ws://localhost:${teamsPort}?${query}`);
-  socket.onerror = () => { };  // Switched off, most likely. onclose follows.
-  socket.onclose = () => { teamsSocket = null; teamsAnswers.clear(); setMeeting(null); };
-  socket.onmessage = ({ data }) => {
-    let message;
-    try { message = JSON.parse(data); } catch { return; }
-    if (typeof message.tokenRefresh === 'string') { state.teamsToken = message.tokenRefresh; saveState(); }
-    const answer = teamsAnswers.get(message.requestId);
-    if (answer) { teamsAnswers.delete(message.requestId); answer(message.response === 'Success'); }
-    if (!message.meetingUpdate) return;
-    const { meetingState: now, meetingPermissions: may = {} } = message.meetingUpdate;
-    const on = now ? now.isInMeeting : may.canPair || may.canLeave;
-    setMeeting(on ? { mic: now ? !now.isMuted : null, camera: now ? now.isVideoOn : null, pairing: !!may.canPair } : null);
-  };
-}
-
-function controlMeeting(value) {
-  if (!meeting || !teamsSocket || teamsSocket.readyState !== WebSocket.OPEN) return { ok: false, error: 'Không còn trong cuộc họp Teams.' };
-  const requestId = ++teamsRequest;
-  const { pairing } = meeting;
-  const answered = new Promise(resolve => { teamsAnswers.set(requestId, resolve); setTimeout(() => { teamsAnswers.delete(requestId); resolve(false); }, 4000); });
-  teamsSocket.send(JSON.stringify({ action: meetingActions[value], parameters: {}, requestId }));
-  // The answer to the first request waits for the click in Teams.
-  if (pairing) return { ok: false, error: 'Chọn Cho phép (Allow) trong cửa sổ Teams trên máy tính, rồi bấm lại.' };
-  return answered.then(ok => ok ? { ok } : { ok, error: 'Teams không làm được việc này.' });
-}
-
 // --- Unread Teams messages -----------------------------------------------------------
 // Teams reports its unread count to Windows as a badge, and Windows keeps badges and
 // pending toasts in this database. Only the count and the toast titles (who wrote) are
@@ -521,7 +472,7 @@ const statKey = button => JSON.stringify([button.action || button.keys || button
 
 const otherControls = {
   'media:previous': 'Thanh nhạc: bài trước', 'media:playpause': 'Thanh nhạc: phát / dừng', 'media:next': 'Thanh nhạc: bài sau', source: 'Thanh nhạc: mở nơi đang phát',
-  mute: 'Thanh nhạc: tắt / bật tiếng', mic: 'Thanh nhạc: tắt / bật mic', topic: 'Phiên Claude', teams: 'Dòng báo Teams', usage: 'Cập nhật mức dùng Claude', meeting: 'Nút họp Teams', answer: 'Trả lời Claude trên iPad',
+  mute: 'Thanh nhạc: tắt / bật tiếng', mic: 'Thanh nhạc: tắt / bật mic', topic: 'Phiên Claude', teams: 'Dòng báo Teams', usage: 'Cập nhật mức dùng Claude', answer: 'Trả lời Claude trên iPad',
 };
 
 function countPress(body) {
@@ -666,7 +617,6 @@ function onSample(sample) {
   markQuestions(sample.topics);
   sample.outputs = sample.outputs || [];
   markOutputs(sample.outputs);
-  connectTeams(sample.teamsOn);
   latest = { ...sample, t: Date.now(), teams: readTeams(sample.teamsOn), away: isAway(sample), cpu: readCpu(), mem: { used: total - os.freemem(), total }, disks: readDisks(), usage: readUsage() };
   const last = history[history.length - 1];
   // Samples taken early to show the effect of a tap would distort the time axis.
@@ -684,7 +634,7 @@ function onSample(sample) {
 function isAway({ locked, idle, inCall, media }) {
   const minutes = Number.isFinite(config.restAfterMinutes) ? config.restAfterMinutes : 5;
   if (minutes <= 0) return false;
-  return !!locked || (idle >= minutes * 60 && !inCall && !meeting && !(media && media.playing));
+  return !!locked || (idle >= minutes * 60 && !inCall && !(media && media.playing));
 }
 
 // --- HTTP ------------------------------------------------------------------------
@@ -748,7 +698,6 @@ function requested(body) {
     case 'usage': case 'source': return { do: body.do };
     case 'output': return typeof body.id === 'string' ? { do: 'output', id: body.id } : null;
     case 'answer': return typeof body.id === 'string' && Array.isArray(body.choices) ? { do: 'answer', id: body.id, question: body.question, choices: body.choices } : null;
-    case 'meeting': return Object.hasOwn(meetingActions, body.value) ? { do: 'meeting', value: body.value } : null;
   }
   return null;
 }
@@ -765,7 +714,6 @@ function readBody(req, limit = 4096) {
 
 function run(command) {
   if (command.do === 'usage') return refreshUsage();
-  if (command.do === 'meeting') return controlMeeting(command.value);
   if (command.do === 'topic' || command.do === 'seen') news.delete(command.id);
   if (command.do === 'seen' || command.do === 'claude') return { ok: true };
   if (command.do === 'answer') return answer(command);
@@ -831,7 +779,7 @@ async function handle(req, res) {
       send({ do: 'watch', on: true });
     }
     clients.add(res);
-    write(res, 'hello', { version, history, sample: latest, weather, meeting, ...buttonsView() });
+    write(res, 'hello', { version, history, sample: latest, weather, ...buttonsView() });
     res.on('close', () => { clients.delete(res); if (!clients.size) send({ do: 'watch', on: false }); });
     return;
   }

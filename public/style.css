@@ -412,11 +412,6 @@ h2 { font-size: 15px; font-weight: 600; }
 .volume output { width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
 .mic { display: flex; align-items: center; height: 48px; margin-left: 14px; padding: 0 18px 0 14px; border-radius: 24px; background: var(--raised); font-weight: 500; white-space: nowrap; }
 .mic svg { width: 22px; height: 22px; margin-right: 8px; }
-/* In a Teams meeting its buttons take the place of the track. */
-.call { flex: none; display: flex; }
-.call .mic { margin-left: 10px; }
-.call .leave { background: var(--critical); color: #fff; }
-.in-call .transport, .in-call #mic, .in-call .cover, .in-call .track { display: none; }
 .mic[aria-pressed="true"] { background: var(--critical); color: #fff; }
 
 /* --- Rest screen --- */
@@ -527,8 +522,6 @@ h2 { font-size: 15px; font-weight: 600; }
   .reader-bar .pager { flex-basis: 100%; margin-top: 8px; }
   .asking .reader-ask { padding-right: 0; }
   .asking .reader-text { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
-  .call { flex-basis: 100%; }
-  .call .mic { flex: 1; justify-content: center; margin: 0 4px 8px; padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 

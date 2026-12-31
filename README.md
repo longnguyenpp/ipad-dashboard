@@ -85,13 +85,6 @@ When a reply ends with a choice for me to make (numbered options, a yes/no go-ah
 instead of writing the options as plain text. First write the explanation and your recommendation as normal text, then ask.
 ```
 
-## Teams meetings
-
-During a meeting the sound bar offers the microphone, the camera and leaving. This uses the local interface Teams has for
-devices such as a Stream Deck, which is off at first: in Teams, open Settings > Privacy > Third-party app API > Manage API and
-turn on "Enable API" (an administrator may have disabled it). At the first press in a meeting Teams asks whether to allow the
-"iPad dashboard". Microsoft does not document the messages, so a Teams update may break this.
-
 ## Press counts
 
 The PC page shows how often each button was pressed under "Thống kê". The counts are kept per day in `stats.json`, on this PC
@@ -142,6 +135,6 @@ Tapping it shows the temperature and the chance of rain hour by hour, until the 
 ## Security
 
 Other devices must enter the PIN once; five wrong tries lock pairing for five minutes. A paired device can only
-trigger what is in `config.json`, plus volume, mute, media keys, the sound output, opening what is playing or a listed topic,
-refreshing the Claude usage and the Teams meeting buttons. It can also read the last words of open Claude sessions and pick among
+trigger what is in `config.json`, plus volume, mute, media keys, the sound output, opening what is playing or a listed topic
+and refreshing the Claude usage. It can also read the last words of open Claude sessions and pick among
 the answers Claude offers, but not type any. Traffic is plain HTTP, so use it on a Wi-Fi you trust and stop it on public ones.

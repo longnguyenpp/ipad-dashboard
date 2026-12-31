@@ -32,9 +32,6 @@ const icons = {
   sound: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11',
   muted: 'M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6',
   headphones: 'M4 15v-3a8 8 0 0116 0v3M4 14h3.500v6H4zM16.500 14H20v6h-3.500z',
-  camera: 'M3 7h12v10H3zM15 11l6-4v10l-6-4z',
-  cameraoff: 'M3 7h12v10H3zM15 11l6-4v10l-6-4zM4 3l16 18',
-  leave: 'M3 14.500c5-5 13-5 18 0l-2.500 3-4-1.500v-2.500a9 9 0 00-5 0V16l-4 1.500z',
   mic: 'M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3',
   micoff: 'M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3M4 3l16 18',
   app: 'M4 4h16v16H4zM4 9h16',
@@ -1175,36 +1172,6 @@ document.querySelectorAll('[data-media]').forEach(button => {
   button.addEventListener('click', () => act({ do: 'media', value: button.dataset.media }));
 });
 
-// --- Teams meeting --------------------------------------------------------------------
-
-let leaveTimer = null;
-
-function renderMeeting(meeting) {
-  $('call').hidden = !meeting;
-  document.querySelector('.media').classList.toggle('in-call', !!meeting);
-  clearTimeout(leaveTimer);
-  leaveTimer = null;
-  if (!meeting) return;
-  const show = (name, on, iconOn, iconOff, textOn, textOff, unknown) => {
-    const button = document.querySelector('[data-call="' + name + '"]');
-    button.setAttribute('aria-pressed', String(on === false));
-    setIcon(button, on === false ? iconOff : iconOn, on === null ? unknown : t(on ? textOn : textOff));
-  };
-  show('mic', meeting.mic, 'mic', 'micoff', 'Mic bật', 'Mic tắt', 'Mic');
-  show('camera', meeting.camera, 'camera', 'cameraoff', 'Camera bật', 'Camera tắt', 'Camera');
-  show('leave', true, 'leave', '', 'Rời họp');
-}
-
-document.querySelectorAll('[data-call]').forEach(button => button.addEventListener('click', () => {
-  const value = button.dataset.call;
-  if (value === 'leave' && !leaveTimer) {
-    setIcon(button, 'leave', t('Chạm lần nữa'));
-    leaveTimer = setTimeout(() => { leaveTimer = null; setIcon(button, 'leave', t('Rời họp')); }, 3000);
-    return;
-  }
-  act({ do: 'meeting', value });
-}));
-
 // --- Rendering -------------------------------------------------------------------------
 
 let current = null;
@@ -1391,12 +1358,10 @@ function connect() {
     points = data.history;
     weather = data.weather;
     renderDeck(data);
-    renderMeeting(data.meeting);
     if (data.sample) { delete data.sample.point; receive(data.sample); }
   });
   events.addEventListener('sample', event => receive(JSON.parse(event.data)));
   events.addEventListener('weather', event => { weather = JSON.parse(event.data); renderWeather(); });
-  events.addEventListener('meeting', event => renderMeeting(JSON.parse(event.data)));
   events.addEventListener('buttons', event => renderDeck(JSON.parse(event.data)));
   events.onerror = () => {
     // Safari gives up for good after an HTTP error or a long sleep.
