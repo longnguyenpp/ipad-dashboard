@@ -3,7 +3,7 @@
 // requests from any other device. Works on a draft, nothing changes until it is saved.
 
 (() => {
-  const kinds = { app: 'Mở app', web: 'Mở trang web', path: 'Mở thư mục, file', keys: 'Bấm phím tắt', mute: 'Tắt / bật âm', mic: 'Tắt / bật mic', playpause: 'Phát / dừng nhạc', output: 'Đổi loa / tai nghe', claude: 'Đọc lời Claude', lock: 'Khóa máy' };
+  const kinds = { app: 'Mở app', web: 'Mở trang web', path: 'Mở thư mục, file', keys: 'Bấm phím tắt', mute: 'Tắt / bật âm', mic: 'Tắt / bật mic', playpause: 'Phát / dừng nhạc', output: 'Đổi loa / tai nghe', claude: 'Đọc lời Claude', lock: 'Khóa máy', clawd: 'Không làm gì: hình Clawd' };
   const kindIcons = { mute: 'sound', mic: 'mic', playpause: 'play', output: 'headphones', claude: 'chat', lock: 'lock' };
   const logoKinds = ['app', 'web', 'path', 'claude'];
   const kindFields = ['open', 'args', 'process', 'tab', 'keys', 'action'];
@@ -43,7 +43,8 @@
     kindFields.forEach(name => delete button[name]);
     if (button.icon === 'logo' && !logoKinds.includes(kind)) button.icon = 'app';
     if (button.icon === 'app' || Object.values(kindIcons).includes(button.icon)) button.icon = kindIcons[kind] || 'app';
-    Object.assign(button, memory[kind] || { app: { open: appPrefix }, web: { open: 'https://' }, path: { open: '' }, keys: { keys: '' }, mute: { action: 'mute' }, mic: { action: 'mic' }, playpause: { action: 'playpause' }, output: { action: 'output' }, claude: { action: 'claude' }, lock: { action: 'lock', confirm: true } }[kind]);
+    Object.assign(button, memory[kind] || { app: { open: appPrefix }, web: { open: 'https://' }, path: { open: '' }, keys: { keys: '' }, mute: { action: 'mute' }, mic: { action: 'mic' }, playpause: { action: 'playpause' }, output: { action: 'output' }, claude: { action: 'claude' }, lock: { action: 'lock', confirm: true }, clawd: { action: 'clawd' } }[kind]);
+    if (kind === 'clawd' && button.label === t('Nút mới')) button.label = 'Clawd';
   }
 
   function useLogo(button) {
@@ -120,7 +121,10 @@
       const target = [...deck.children].slice(0, draft.length).findIndex(other => {
         if (other === key) return false;
         const r = other.getBoundingClientRect();
-        return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+        // Past the middle of the wide one, or the two would swap back and forth under the pointer.
+        const middle = (r.left + r.right) / 2, after = key.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING;
+        const wide = other.classList.contains('clawd');
+        return event.clientX >= (wide && after ? middle : r.left) && event.clientX <= (wide && !after ? middle : r.right) && event.clientY >= r.top && event.clientY <= r.bottom;
       });
       if (target >= 0) move(button, target);
       // Its place in the grid may just have changed, so measure without the offset.
@@ -262,7 +266,32 @@
     output: () => [note('Bấm là quay về loa hoặc tai nghe vừa dùng trước đó, rồi hiện danh sách để chọn.')],
     claude: () => [note('Hiện đoạn Claude vừa nói, và câu Claude đang hỏi để trả lời.')],
     lock: () => [],
+    clawd: () => [note('Clawd cho thấy Claude đang chạy, chờ hay xong, tin Teams chưa đọc và nhạc. Rộng bằng hai nút.')],
   };
+
+  // What a button looks like; Clawd has none of it.
+  function drawLook(form, button, paint) {
+    form.appendChild(optionRow('Màu', Object.entries(colors).map(([value, name]) => [value, name, root => root.classList.add('swatch', 'c-' + value)]),
+      value => (button.color || 'blue') === value, value => { button.color = value; paint(); redrawKey(button); }));
+    const hasLogo = logoKinds.includes(kindOf(button));
+    const emoji = textField('Hoặc dán một emoji', icons[button.icon] || button.icon === 'logo' ? '' : button.icon, '🎮', value => {
+      button.icon = [...value.trim()].length ? value.trim().slice(0, 12) : 'app';
+      redrawKey(button);
+      form.querySelectorAll('.icons [aria-pressed]').forEach(other => other.setAttribute('aria-pressed', 'false'));
+    });
+    form.append(optionRow('Biểu tượng', [...(hasLogo ? [['logo', 'Logo của app hoặc trang web', root => { root.textContent = 'Logo'; root.classList.add('wide'); }]] : []),
+      ...iconChoices.map(name => [name, name, root => root.appendChild(tile(name))])],
+      name => (button.icon || 'app') === name,
+      name => { button.icon = name; emoji.querySelector('input').value = ''; redrawKey(button); }, 'icons'), emoji);
+
+    const confirm = make('label', 'check');
+    const box = make('input');
+    box.type = 'checkbox';
+    box.checked = !!button.confirm;
+    box.addEventListener('change', () => setOptional(button, 'confirm', box.checked));
+    confirm.append(box, t('Phải chạm 2 lần mới chạy'));
+    form.appendChild(confirm);
+  }
 
   function drawPanel(problem) {
     panel.textContent = '';
@@ -287,27 +316,7 @@
         panel.querySelector('select').focus();
       });
       form.append(field('Khi bấm', kind), ...kindEditors[kindOf(button)](button));
-
-      form.appendChild(optionRow('Màu', Object.entries(colors).map(([value, name]) => [value, name, root => root.classList.add('swatch', 'c-' + value)]),
-        value => (button.color || 'blue') === value, value => { button.color = value; paint(); redrawKey(button); }));
-      const hasLogo = logoKinds.includes(kindOf(button));
-      const emoji = textField('Hoặc dán một emoji', icons[button.icon] || button.icon === 'logo' ? '' : button.icon, '🎮', value => {
-        button.icon = [...value.trim()].length ? value.trim().slice(0, 12) : 'app';
-        redrawKey(button);
-        form.querySelectorAll('.icons [aria-pressed]').forEach(other => other.setAttribute('aria-pressed', 'false'));
-      });
-      form.append(optionRow('Biểu tượng', [...(hasLogo ? [['logo', 'Logo của app hoặc trang web', root => { root.textContent = 'Logo'; root.classList.add('wide'); }]] : []),
-        ...iconChoices.map(name => [name, name, root => root.appendChild(tile(name))])],
-        name => (button.icon || 'app') === name,
-        name => { button.icon = name; emoji.querySelector('input').value = ''; redrawKey(button); }, 'icons'), emoji);
-
-      const confirm = make('label', 'check');
-      const box = make('input');
-      box.type = 'checkbox';
-      box.checked = !!button.confirm;
-      box.addEventListener('change', () => setOptional(button, 'confirm', box.checked));
-      confirm.append(box, t('Phải chạm 2 lần mới chạy'));
-      form.appendChild(confirm);
+      if (kindOf(button) !== 'clawd') drawLook(form, button, paint);
 
       const actions = make('div', 'actions');
       const action = (text, run) => {

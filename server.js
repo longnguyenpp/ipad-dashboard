@@ -50,8 +50,9 @@ function toCommand(button) {
   if (typeof button.open === 'string') return { do: 'open', target: button.open, args: button.args, process: button.process, tab: button.tab };
   if (['lock', 'mute', 'mic', 'output'].includes(button.action)) return { do: button.action };
   if (button.action === 'claude') return { do: 'claude', target: 'https://claude.ai/' };  // Only for its logo.
+  if (button.action === 'clawd') return { do: 'clawd' };  // Only a picture.
   if (button.action === 'playpause') return { do: 'keys', keys: 'playpause' };
-  throw new Error(`nút "${button.label}" cần có "open", "keys" hoặc "action" (lock, mute, mic, playpause, output, claude)`);
+  throw new Error(`nút "${button.label}" cần có "open", "keys" hoặc "action" (lock, mute, mic, playpause, output, claude, clawd)`);
 }
 
 function loadConfig() {
@@ -749,7 +750,7 @@ function readBody(req, limit = 4096) {
 function run(command) {
   if (command.do === 'usage') return refreshUsage();
   if (command.do === 'topic' || command.do === 'seen') news.delete(command.id);
-  if (command.do === 'seen' || command.do === 'claude') return { ok: true };
+  if (command.do === 'seen' || command.do === 'claude' || command.do === 'clawd') return { ok: true };
   if (command.do === 'answer') return answer(command);
   if (command.do === 'output') return switchOutput(command.id);
   if (command.do === 'source') return send(command).then(result => result.ok && !result.data ? { ok: false, error: 'Không tìm thấy nơi đang phát.' } : result);
@@ -765,6 +766,7 @@ const pages = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/english.js': ['english.js', 'text/javascript; charset=utf-8'],
   '/settings.js': ['settings.js', 'text/javascript; charset=utf-8'],
+  '/clawd.js': ['clawd.js', 'text/javascript; charset=utf-8'],
   '/lunar.js': ['lunar.js', 'text/javascript; charset=utf-8'],
   '/editor.js': ['editor.js', 'text/javascript; charset=utf-8'],
   '/stats.js': ['stats.js', 'text/javascript; charset=utf-8'],
@@ -853,7 +855,7 @@ async function handle(req, res) {
     } catch (error) { return json(200, { ok: false, error: `Không đọc được config.json: ${error.message}` }); }
   }
   if (req.method === 'GET' && local && url === '/api/stats') {
-    return json(200, { ...stats, deck: config.buttons.map(b => ({ key: statKey(b), label: b.label })) });
+    return json(200, { ...stats, deck: config.buttons.filter(b => b.action !== 'clawd').map(b => ({ key: statKey(b), label: b.label })) });
   }
   if (req.method === 'GET' && local && url === '/api/choices') {
     const { data } = await send({ do: 'choices' });

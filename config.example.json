@@ -15,6 +15,7 @@
     { "label": "Đổi loa", "icon": "headphones", "color": "orange", "action": "output" },
     { "label": "Claude nói gì", "icon": "logo", "color": "orange", "action": "claude" },
     { "label": "Khóa máy", "icon": "lock", "color": "violet", "action": "lock", "confirm": true },
-    { "label": "Đổi màn", "icon": "screens", "color": "aqua", "keys": "win+shift+right" }
+    { "label": "Đổi màn", "icon": "screens", "color": "aqua", "keys": "win+shift+right" },
+    { "label": "Clawd", "action": "clawd" }
   ]
 }

@@ -349,6 +349,12 @@ function markPlain(logo) {
 function makeKey(button) {
   const key = make('button', 'deck-key c-' + (/^[a-z]+$/.test(button.color) ? button.color : 'blue'));
   key.type = 'button';
+  if (button.action === 'clawd') {
+    key.classList.add('clawd');
+    key.setAttribute('aria-label', button.label);
+    key.appendChild(make('canvas'));
+    return key;
+  }
   if (button.icon === 'logo') {
     const target = button.action === 'claude' ? 'https://claude.ai/' : button.open || '';
     const web = button.web || /^https?:/i.test(target);
@@ -379,6 +385,8 @@ function renderDeck(view) {
   if (view.error) deck.appendChild(make('p', 'deck-note', t('Có lỗi trong {0}', t(view.error))));
   view.buttons.map(button => Object.assign({}, button, { label: t(button.label) })).forEach(button => {
     const key = makeKey(button);
+    deck.appendChild(key);
+    if (button.action === 'clawd') { key.addEventListener('click', () => { clawd.pettedAt = Date.now(); }); return; }
     const label = key.querySelector('.name');
     if (button.teams) {
       const count = make('span', 'count');
@@ -408,7 +416,6 @@ function renderDeck(view) {
     if (soundKeys[button.action]) key.dataset.sound = button.action;
     key.dataset.icon = button.icon;
     key.dataset.name = button.label;
-    deck.appendChild(key);
   });
   if (current) { renderTeams(current.teams, current.t); renderSoundKeys(current); }
 }
@@ -1342,6 +1349,66 @@ Object.keys(lookChoices).forEach(kind => lookChoices[kind].forEach(([value, name
 $('openLook').appendChild(icon('settings'));
 $('openLook').addEventListener('click', () => { $('look').hidden = false; });
 $('closeLook').addEventListener('click', () => { $('look').hidden = true; });
+
+// --- Clawd ---------------------------------------------------------------------------------
+// The mascot on the deck. What it does tells what goes on; clawd.js draws it.
+
+const CLAWD_STOPS = [0, -12, 4, 14, -6];  // Where it stands while nothing happens, in turn.
+const clawdStill = window.matchMedia('(prefers-reduced-motion: reduce)');
+const clawd = { pose: 'idle', frame: 0, since: 0, x: 0, busyAt: Date.now(), pettedAt: 0 };
+
+function clawdDoes(now) {
+  const topics = current.topics || [];
+  const news = claudeNews(topics, current.t);
+  const teams = teamsState(current.teams).unread;
+  const signs = (news.first ? [news.kind] : []).concat(teams ? ['teams'] : []);
+  const music = !!(current.media && current.media.playing);
+  const working = topics.some(topic => topic.status === 'busy');
+  // A finished session is news for a minute; after that others that still run come first.
+  const urgent = teams || (news.first && (news.kind !== 'finished' || news.isNew));
+  let pose = now - clawd.pettedAt < 2500 ? 'happy' : urgent ? 'sign' : working ? 'work' : signs.length ? 'sign' : music ? 'dance' : 'idle';
+  if (pose !== 'idle') clawd.busyAt = now;
+  if (now - receivedAt > 8000 || now - clawd.busyAt > 60000) pose = 'sleep';
+  return { pose, signs, music, count: teams ? current.teams.unread : 0 };
+}
+
+function drawDeckClawd() {
+  const canvases = document.querySelectorAll('.clawd canvas');
+  if (!canvases.length || !current || document.hidden || $('board').hidden || !$('rest').hidden) return;
+  const now = Date.now();
+  const scene = clawdDoes(now);
+  clawd.frame++;
+  clawd.since = scene.pose === clawd.pose ? clawd.since + 1 : 0;
+  clawd.pose = scene.pose;
+  // It walks to its place first, and takes its time only while nothing happens.
+  const way = (scene.pose === 'idle' ? CLAWD_STOPS[Math.floor(clawd.since / 56) % CLAWD_STOPS.length] : 0) - clawd.x;
+  if (way && scene.pose !== 'happy' && !clawdStill.matches) {
+    clawd.x += Math.sign(way) * (scene.pose === 'idle' ? 1 : 2);
+    if (scene.pose !== 'idle') clawd.since = 0;
+    scene.pose = 'walk';
+  }
+  Object.assign(scene, clawdStill.matches ? { frame: 9, since: 40, x: 0 } : { frame: clawd.frame, since: clawd.since, x: clawd.x });
+  scene.toward = way;
+  const hour = new Date(now).getHours();
+  scene.hour = hour;
+  scene.day = weather ? !!weather.day : hour >= 6 && hour < 18;
+  scene.weather = weather ? sky(weather.code, weather.day)[0] : '';
+  canvases.forEach(canvas => {
+    // Dots of a whole number of screen pixels, so that all are the same size.
+    const { clientWidth, clientHeight } = canvas.parentNode, density = window.devicePixelRatio || 1;
+    if (!clientWidth) return;
+    const dot = Math.max(1, Math.floor(Math.min(clientWidth * density / 76, clientHeight * density / 50))) / density;
+    const width = Math.ceil(clientWidth / dot), height = Math.ceil(clientHeight / dot);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      canvas.style.width = width * dot + 'px';
+      canvas.style.height = height * dot + 'px';
+    }
+    drawClawd(canvas, scene);
+  });
+}
+setInterval(drawDeckClawd, 125);
 
 // --- Connection ------------------------------------------------------------------------
 

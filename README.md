@@ -24,6 +24,7 @@ Or edit `config.json` by hand; open pages update when it is saved. Each button h
 | `"action": "playpause"` | Plays or pauses the current media. The button shows which. |
 | `"action": "output"` | Sends the sound back to the speakers or headphones used before, and lists them all to choose from. The button shows where the sound goes. |
 | `"action": "claude"` | Shows what Claude said last, see below. |
+| `"action": "clawd"` | Not a button but a picture as wide as two, see below. |
 
 Optional:
 
@@ -84,6 +85,15 @@ sessions:
 When a reply ends with a choice for me to make (numbered options, a yes/no go-ahead), ask it with the AskUserQuestion tool
 instead of writing the options as plain text. First write the explanation and your recommendation as normal text, then ask.
 ```
+
+## Clawd
+
+A small pixel room with Clawd, the mascot of Claude Code. It types while Claude runs, holds up a sign when a session waits
+(yellow), stopped with an error (red) or has finished (green) and for unread Teams messages (violet, with their number),
+dances to music, walks about when there is nothing to do and falls asleep after a minute of that. The window shows the
+weather and the time of day. Tapping Clawd only pleases it. It stands still if the device is set to reduce motion.
+
+Clawd belongs to Anthropic. `public/clawd.js` is fan art drawn for this project, which has no connection with Anthropic.
 
 ## Press counts
 

@@ -173,6 +173,8 @@ const englishTexts = {
   'Phát / dừng nhạc': 'Play / pause',
   'Đổi loa / tai nghe': 'Switch sound output',
   'Đọc lời Claude': 'Read Claude',
+  'Không làm gì: hình Clawd': 'Nothing: shows Clawd',
+  'Clawd cho thấy Claude đang chạy, chờ hay xong, tin Teams chưa đọc và nhạc. Rộng bằng hai nút.': 'Clawd shows whether Claude is running, waiting or done, unread Teams messages and music. As wide as two buttons.',
   'Bấm là quay về loa hoặc tai nghe vừa dùng trước đó, rồi hiện danh sách để chọn.': 'Goes back to the speakers or headphones used before, then lists them all to choose from.',
   'Hiện đoạn Claude vừa nói, và câu Claude đang hỏi để trả lời.': 'Shows what Claude said last, and its question if it asks one.',
   'Xanh dương': 'Blue', 'Xanh ngọc': 'Aqua', 'Tím': 'Violet', 'Xanh lá': 'Green', 'Vàng': 'Yellow', 'Cam': 'Orange', 'Đỏ': 'Red', 'Hồng': 'Magenta',
