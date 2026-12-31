@@ -53,12 +53,13 @@ Tapping the cover or the title opens the browser tab (Edge, Chrome or Brave) or 
 ## Claude sessions
 
 A bar at the top tells when a session waits for an answer (yellow), was stopped by an error (red, with the reason: usage limit,
-Claude servers, connection, login or a session that got too long) or has finished (green), on the rest screen too. Tapping it
-shows what Claude said last, or the error. The bar goes away once that was closed, the session was tapped, or its window was in
-front while the PC was in use, and after 15 minutes for a finished one.
+Claude servers, connection, login or a session that got too long) or has finished (green), on the rest screen too. If Claude
+asks a question with choices, tapping it shows them on the iPad, see below; otherwise it brings the VS Code window of the
+session to the front on the PC. The bar goes away once the session was opened, or its window was in front while the PC was in
+use, and after 15 minutes for a finished one. The "claude" button shows on the iPad what Claude said last.
 
 On the iPad a card on top also tells it, like a notification, unless the screen was touched in the last three seconds or the
-session is in front on the PC. A tap opens it in full, a swipe puts it away (a question still waits in the bar). It stays
+session is in front on the PC. A tap does the same as on the bar, a swipe puts it away (a question still waits in the bar). It stays
 until then, or until the PC has dealt with it; of several, the next one lies underneath. "Khi Claude xong hoặc hỏi" under theme
 and language turns the cards off. What was opened closes two minutes after the last touch. Nothing can be read or answered while
 the PC is locked.

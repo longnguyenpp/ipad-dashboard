@@ -593,6 +593,20 @@ function openTopic(topic) {
   act({ do: topic.vscode ? 'topic' : 'seen', id: topic.id });
 }
 
+// Opening what is already in front would send it to the other screen.
+function showOnPc(topic) {
+  if (topic.front && topic.main) markSeen(topic); else openTopic(topic);
+}
+
+// A tap on the bar or the card: a question with choices is answered here, anything else needs the PC.
+// A session in a terminal has no window to go to, so it is read here too.
+function openNews(topic) {
+  if (topic.asking || !topic.vscode) { openReader(topic.id); return; }
+  putAway.add(noticeKey(topic));
+  hideNotice();
+  showOnPc(topic);
+}
+
 // The sessions worth telling about: those that wait for an answer, else those that an error stopped, else
 // those that have just finished.
 function claudeNews(topics, now) {
@@ -618,7 +632,7 @@ function renderClaude(topics, now) {
 
 $('claude').addEventListener('click', () => {
   const news = claudeNews(current.topics, current.t);
-  if (news.first) openReader(news.first.id);
+  if (news.first) openNews(news.first);
 });
 
 // Two lines for a name only where they fit.
@@ -828,8 +842,7 @@ $('readerSend').addEventListener('click', sendAnswer);
 $('readerOpen').addEventListener('click', () => {
   const topic = readerTopic();
   closeReader();
-  // Opening what is already in front would send it to the other screen.
-  if (topic.front && topic.main) markSeen(topic); else openTopic(topic);
+  showOnPc(topic);
 });
 document.querySelectorAll('#readerPager button').forEach(button => {
   button.appendChild(icon(button.dataset.icon));
@@ -842,7 +855,7 @@ document.querySelectorAll('#readerPager button').forEach(button => {
 });
 
 // --- What has just come up ------------------------------------------------------------------
-// A card like a notification: a tap opens the reader, a swipe puts it away. It stays until then, or
+// A card like a notification: a tap opens it, a swipe puts it away. It stays until then, or
 // until the PC has dealt with it. Of several, a question lies on top, then an error, then the newest.
 
 const recent = new Set();      // What has come up while this page was looking.
@@ -948,7 +961,10 @@ function hideNotice(x = 0, y = -200) {
   };
   card.addEventListener('pointerup', end);
   card.addEventListener('pointercancel', end);
-  card.addEventListener('click', () => { if (!ignored && notice) openReader(notice.id); });
+  card.addEventListener('click', () => {
+    const topic = !ignored && notice && current.topics.find(one => one.id === notice.id);
+    if (topic) openNews(topic);
+  });
 })();
 
 // --- Claude plan usage ------------------------------------------------------------------
