@@ -450,7 +450,7 @@ function saveButtons({ rev, buttons }) {
 
 const buttonsView = () => ({
   error: configError,
-  buttons: config.buttons.map(b => ({ id: b.id, label: b.label, icon: b.icon, color: b.color, confirm: !!b.confirm, action: b.action, web: isWeb(commands.get(b.id).target || ''), teams: b.process === 'ms-teams' })),
+  buttons: config.buttons.map(b => ({ id: b.id, label: b.label, icon: b.icon, color: b.color, confirm: !!b.confirm, action: b.action, season: b.season, web: isWeb(commands.get(b.id).target || ''), teams: b.process === 'ms-teams' })),
 });
 
 // --- Agent process -------------------------------------------------------------
@@ -766,6 +766,7 @@ const pages = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/english.js': ['english.js', 'text/javascript; charset=utf-8'],
   '/settings.js': ['settings.js', 'text/javascript; charset=utf-8'],
+  '/seasons.js': ['seasons.js', 'text/javascript; charset=utf-8'],
   '/clawd.js': ['clawd.js', 'text/javascript; charset=utf-8'],
   '/lunar.js': ['lunar.js', 'text/javascript; charset=utf-8'],
   '/editor.js': ['editor.js', 'text/javascript; charset=utf-8'],

@@ -40,10 +40,11 @@ const drawClawd = (() => {
     dull: ['#5c6b80', '#77879b', '#92a1b2'], dullNight: ['#141a2a', '#1e273a', '#2a3448'],
   };
 
-  // scene: { pose, frame, since, x, signs, count, music, weather, day, hour }
+  // scene: { pose, frame, since, x, signs, count, music, weather, day, hour, season, year, lunar }
   //   pose    'idle', 'walk', 'work', 'sign', 'dance', 'happy' or 'sleep'
   //   frame   counts up, eight a second; since is the same from the start of the pose
   //   x       how far Clawd stands from the middle
+  //   season  a name from clawdSeasons, or '' for the plain room; year and lunar ([month, day]) are for those
   return (canvas, scene) => {
     const { pose, frame, since } = scene;
     const g = canvas.getContext('2d');
@@ -55,6 +56,8 @@ const drawClawd = (() => {
     const left = Math.floor((canvas.width - WIDTH) / 2), top = canvas.height - HEIGHT;
     const right = canvas.width - left;
     const night = !scene.day;
+    const season = clawdSeasons[scene.season] || {};
+    const dress = (part, x, y) => { if (season[part]) season[part]({ box, left, top, right, frame, night, x, y, year: scene.year, lunar: scene.lunar }); };
     g.setTransform(1, 0, 0, 1, left, top);
 
     // --- Room
@@ -80,6 +83,7 @@ const drawClawd = (() => {
     if (sky === 'dusk') picture('sun', '#ffd98a', 16, 18);
     if (dull) [0, 15].forEach((start, i) => picture('cloud', night ? '#46526a' : '#c3ccd6', (Math.floor(frame / 10) + start) % 30 - 5, 8 + i * 4));
     if (wet) [0, 9, 4, 13, 7, 2, 16, 11, 5, 14, 1, 10].forEach((start, i) => box(night ? '#7f95bd' : '#dbe9f7', 5 + i * 3 % 18 + i % 2, 6 + (start + frame * 3) % 18, 1, 2));
+    dress('outside');
     if (scene.weather === 'storm' && frame % 80 < 2) box('rgba(255, 255, 255, .5)', 5, 6, 18, 18);
     g.restore();
     box('#9a6a48', 13, 6, 2, 18);
@@ -91,6 +95,7 @@ const drawClawd = (() => {
     box('#5b8fd6', 65, 11, 2, 9); box('#e5c26a', 67, 13, 3, 7); box('#6fb98f', 70, 12, 2, 8);
     box('#d8cfc4', 56, 16, 5, 4);
     picture('leaves', '#3f9e63', 55, 11);
+    dress('room');
 
     if (pose === 'sleep') box('rgba(10, 10, 30, .35)', -left, -top, canvas.width, canvas.height);
 
@@ -146,7 +151,8 @@ const drawClawd = (() => {
       box('#e8eaf2', x - 1, y - 2, 26, 2); box('#e8eaf2', x - 2, y, 2, 3); box('#e8eaf2', x + 24, y, 2, 3);
       box('#3f7fe0', x - 3, y + 2, 4, 6); box('#3f7fe0', x + 23, y + 2, 4, 6);
     }
-    if (pose === 'sleep') {
+    if (pose !== 'sleep') dress('hat', x, y);
+    else {
       box('#4c5fa8', x + 3, y - 3, 18, 3); box('#4c5fa8', x + 8, y - 6, 14, 3); box('#4c5fa8', x + 16, y - 8, 9, 3);
       box('#e8eaf2', x + 2, y - 1, 20, 2); box('#e8eaf2', x + 24, y - 7, 3, 3);
     }
@@ -190,5 +196,6 @@ const drawClawd = (() => {
     if (scene.music && pose !== 'sleep' && pose !== 'sign') rising(['note', 'quaver'], '#ffd166', pose === 'work' ? [-32, 28] : [-26, 21, -20], 26);
     if (pose === 'happy') rising(['heart'], '#ff6b81', [-24, 19, -18, 14], 24);
     if (pose === 'sleep') rising(['z'], '#c9d3ff', [14, 18], 24);
+    dress('air');
   };
 })();

@@ -94,6 +94,11 @@ A small pixel room with Clawd, the mascot of Claude Code. It types while Claude 
 dances to music, walks about when there is nothing to do and falls asleep after a minute of that. The window shows the
 weather and the time of day. Tapping Clawd only pleases it. It stands still if the device is set to reduce motion.
 
+Around Vietnamese holidays the room is decorated and Clawd wears something to match: New Year, Tết, Valentine's Day, Women's Day
+(8 March and 20 October), Hùng Kings' Day, 30 April, 1 May, 1 June, 2 September, Mid-Autumn, Halloween, Teachers' Day and
+Christmas. "Trang trí" in the button editor picks one for good or none (`"season"` in `config.json`: `"none"` or a name from
+`public/seasons.js`, which also has the dates).
+
 Clawd belongs to Anthropic. `public/clawd.js` is fan art drawn for this project, which has no connection with Anthropic.
 
 ## Press counts

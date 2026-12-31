@@ -6,7 +6,7 @@
   const kinds = { app: 'Mở app', web: 'Mở trang web', path: 'Mở thư mục, file', keys: 'Bấm phím tắt', mute: 'Tắt / bật âm', mic: 'Tắt / bật mic', playpause: 'Phát / dừng nhạc', output: 'Đổi loa / tai nghe', claude: 'Đọc lời Claude', lock: 'Khóa máy', clawd: 'Không làm gì: hình Clawd' };
   const kindIcons = { mute: 'sound', mic: 'mic', playpause: 'play', output: 'headphones', claude: 'chat', lock: 'lock' };
   const logoKinds = ['app', 'web', 'path', 'claude'];
-  const kindFields = ['open', 'args', 'process', 'tab', 'keys', 'action'];
+  const kindFields = ['open', 'args', 'process', 'tab', 'keys', 'action', 'season'];
   const colors = { blue: 'Xanh dương', aqua: 'Xanh ngọc', violet: 'Tím', green: 'Xanh lá', yellow: 'Vàng', orange: 'Cam', red: 'Đỏ', magenta: 'Hồng' };
   const iconChoices = ['app', 'code', 'terminal', 'globe', 'chat', 'mail', 'folder', 'board', 'clipboard', 'crop', 'desktop', 'screens', 'windows', 'left', 'right',
     'play', 'video', 'record', 'sound', 'headphones', 'mic', 'gauge', 'settings', 'lock', 'zalo', 'facebook', 'sun'];
@@ -266,7 +266,14 @@
     output: () => [note('Bấm là quay về loa hoặc tai nghe vừa dùng trước đó, rồi hiện danh sách để chọn.')],
     claude: () => [note('Hiện đoạn Claude vừa nói, và câu Claude đang hỏi để trả lời.')],
     lock: () => [],
-    clawd: () => [note('Clawd cho thấy Claude đang chạy, chờ hay xong, tin Teams chưa đọc và nhạc. Rộng bằng hai nút.')],
+    clawd(button) {
+      const season = make('select');
+      [['', 'Tự đổi theo ngày lễ'], ['none', 'Không trang trí'], ...Object.entries(clawdSeasons).map(([value, { name }]) => [value, name])]
+        .forEach(([value, text]) => { const option = make('option', '', t(text)); option.value = value; season.appendChild(option); });
+      season.value = button.season || '';
+      season.addEventListener('change', () => { setOptional(button, 'season', season.value); redrawKey(button); });
+      return [field('Trang trí', season), note('Clawd cho thấy Claude đang chạy, chờ hay xong, tin Teams chưa đọc và nhạc. Rộng bằng hai nút.')];
+    },
   };
 
   // What a button looks like; Clawd has none of it.

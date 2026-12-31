@@ -352,7 +352,7 @@ function makeKey(button) {
   if (button.action === 'clawd') {
     key.classList.add('clawd');
     key.setAttribute('aria-label', button.label);
-    key.appendChild(make('canvas'));
+    key.appendChild(make('canvas')).dataset.season = button.season || '';
     return key;
   }
   if (button.icon === 'logo') {
@@ -1250,6 +1250,8 @@ function tickClock() {
   const lunar = lunarDate(now);
   $('lunar').textContent = lunarText(lunar, english);
   $('lunar').className = lunar.day === 1 || lunar.day === 15 ? 'special' : '';
+  clawd.season = seasonOf(now);
+  clawd.lunar = [lunar.month, lunar.day];
   showLink();
   renderRest();
 }
@@ -1371,7 +1373,7 @@ $('closeLook').addEventListener('click', () => { $('look').hidden = true; });
 
 const CLAWD_STOPS = [0, -12, 4, 14, -6];  // Where it stands while nothing happens, in turn.
 const clawdStill = window.matchMedia('(prefers-reduced-motion: reduce)');
-const clawd = { pose: 'idle', frame: 0, since: 0, x: 0, busyAt: Date.now(), pettedAt: 0 };
+const clawd = { pose: 'idle', frame: 0, since: 0, x: 0, busyAt: Date.now(), pettedAt: 0, season: '', lunar: [0, 0] };
 
 function clawdDoes(now) {
   const topics = current.topics || [];
@@ -1405,8 +1407,10 @@ function drawDeckClawd() {
   }
   Object.assign(scene, clawdStill.matches ? { frame: 9, since: 40, x: 0 } : { frame: clawd.frame, since: clawd.since, x: clawd.x });
   scene.toward = way;
-  const hour = new Date(now).getHours();
+  const date = new Date(now), hour = date.getHours();
   scene.hour = hour;
+  scene.lunar = clawd.lunar;
+  scene.year = date.getFullYear() + (date.getMonth() === 11 ? 1 : 0);  // The one that New Year is about.
   scene.day = weather ? !!weather.day : hour >= 6 && hour < 18;
   scene.weather = weather ? sky(weather.code, weather.day)[0] : '';
   canvases.forEach(canvas => {
@@ -1421,6 +1425,8 @@ function drawDeckClawd() {
       canvas.style.width = width * dot + 'px';
       canvas.style.height = height * dot + 'px';
     }
+    // Chosen for the button ("none" is a name without a season), or by the date.
+    scene.season = canvas.dataset.season || clawd.season;
     drawClawd(canvas, scene);
   });
 }
